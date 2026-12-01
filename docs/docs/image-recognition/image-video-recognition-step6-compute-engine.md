@@ -1,8 +1,3 @@
----
-sidebar_position: 7
-title: 【画像認識ハンズオン】Step 6
----
-
 # Step 6 詳細手順：AI の処理を Compute Engine 上で実行する
 
 [[image-video-recognition-google-cloud-handson]] の Step 6 を、普段 Python や Google Cloud を使わない人でも進められるように詳しく書いた手順書です。[[image-video-recognition-step4-cloud-storage-api]]（Step 4）までが終わっていることが前提です（Step 5 は終わっていなくても進められます）。
@@ -33,12 +28,12 @@ flowchart LR
 
 ### かかる時間
 
-| 作業                                       | 目安                                   |
-| ------------------------------------------ | -------------------------------------- |
-| プログラムと Dockerfile の作成（第2〜3章） | 30分                                   |
-| ローカルでイメージを試す（第4章）          | 30分（初回はイメージの作成に10分ほど） |
-| クラウドでイメージを作る（第5章）          | 20分                                   |
-| VM を作って動かす（第6〜7章）              | 1時間                                  |
+| 作業 | 目安 |
+|---|---|
+| プログラムと Dockerfile の作成（第2〜3章） | 30分 |
+| ローカルでイメージを試す（第4章） | 30分（初回はイメージの作成に10分ほど） |
+| クラウドでイメージを作る（第5章） | 20分 |
+| VM を作って動かす（第6〜7章） | 1時間 |
 
 ### 前提
 
@@ -52,30 +47,34 @@ VM は、**動かしている時間で課金**されます。このステップ�
 
 ### このステップの作り方と、その理由
 
-| 作り方                                                            | 理由                                                                                                                                       |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| ローカルと同じ `uv.lock`・`.python-version` でイメージを作る      | ローカルと全く同じ版の Python・ライブラリ（CPU 版の PyTorch を含む）が入ります。「ローカルでは動いたのに、クラウドでは動かない」を防ぎます |
-| AI モデル（`yolo11n.pt`）とフォントをイメージに含める             | 実行のたびにダウンロードしなくて済みます。インターネットにつながらない場所でも動きます                                                     |
-| Ultralytics の利用状況の送信を、イメージの中でも止めておく        | ローカル（Step 1）と同じ設定にするためです                                                                                                 |
-| 管理者（root）ではない利用者で動かす                              | 万一プログラムが乗っ取られても、できることを減らすためです                                                                                 |
-| クラウドに送る前に、**WSL の Docker でイメージを試す**            | クラウドで失敗するより、早く・安く直せます                                                                                                 |
-| イメージは Cloud Build で作る                                     | 1.5GB ほどある重いイメージを、自分の PC からアップロードせずに済みます                                                                     |
-| VM には、必要な権限だけを持つ**専用のサービスアカウント**を付ける | このバケットの読み書き、この API の呼び出し、このイメージの取得だけができるようにします                                                    |
-| 鍵ファイルを使わない                                              | VM の中のプログラムは、VM に付けたアカウントで Google Cloud を使います                                                                     |
-| VM の OS は Container-Optimized OS にする                         | Docker が最初から入っていて、コンテナを動かすためだけの小さく安全な OS です                                                                |
+| 作り方 | 理由 |
+|---|---|
+| ローカルと同じ `uv.lock`・`.python-version` でイメージを作る | ローカルと全く同じ版の Python・ライブラリ（CPU 版の PyTorch を含む）が入ります。「ローカルでは動いたのに、クラウドでは動かない」を防ぎます |
+| AI モデル（`yolo11n.pt`）とフォントをイメージに含める | 実行のたびにダウンロードしなくて済みます。インターネットにつながらない場所でも動きます |
+| Ultralytics の利用状況の送信を、イメージの中でも止めておく | ローカル（Step 1）と同じ設定にするためです |
+| 管理者（root）ではない利用者で動かす | 万一プログラムが乗っ取られても、できることを減らすためです |
+| クラウドに送る前に、**WSL の Docker でイメージを試す** | クラウドで失敗するより、早く・安く直せます |
+| イメージは Cloud Build で作る | 数GB ある重いイメージを、自分の PC からアップロードせずに済みます |
+| VM には、必要な権限だけを持つ**専用のサービスアカウント**を付ける | このバケットの読み書き、この API の呼び出し、このイメージの取得だけができるようにします |
+| 鍵ファイルを使わない | VM の中のプログラムは、VM に付けたアカウントで Google Cloud を使います |
+| VM の OS は Container-Optimized OS にする | Docker が最初から入っていて、コンテナを動かすためだけの小さく安全な OS です |
+
+### 進め方
+
+Step 4 と同じく、操作は CLI（コマンド）で行い、結果はコンソール（ブラウザの画面）でも確かめます。手順の途中の **「コンソールで確かめる」** の囲みのとおりに、画面でも見ます。画面の上部で、ハンズオンのプロジェクトが選ばれていることを毎回確かめます（Step 4 の 0「進め方」）。
 
 ## 1. 用語
 
-| 用語                   | 意味                                                                                 |
-| ---------------------- | ------------------------------------------------------------------------------------ |
-| Docker イメージ        | プログラム・ライブラリ・設定を1つにまとめたもの。どこでも同じように動く              |
-| コンテナ               | イメージを動かしている状態のもの                                                     |
-| Dockerfile             | イメージの作り方を書いたファイル                                                     |
-| Artifact Registry      | Google Cloud の、Docker イメージの置き場                                             |
-| Cloud Build            | Google Cloud の、イメージを作るサービス                                              |
-| VM（仮想マシン）       | クラウドの上に作るコンピュータ。Compute Engine で作る                                |
-| Container-Optimized OS | Google が用意した、コンテナを動かすための OS                                         |
-| タグ                   | イメージに付ける名前の一部（`worker:cpu` の `cpu`）。Step 7 では `worker:gpu` を作る |
+| 用語 | 意味 |
+|---|---|
+| Docker イメージ | プログラム・ライブラリ・設定を1つにまとめたもの。どこでも同じように動く |
+| コンテナ | イメージを動かしている状態のもの |
+| Dockerfile | イメージの作り方を書いたファイル |
+| Artifact Registry | Google Cloud の、Docker イメージの置き場 |
+| Cloud Build | Google Cloud の、イメージを作るサービス |
+| VM（仮想マシン） | クラウドの上に作るコンピュータ。Compute Engine で作る |
+| Container-Optimized OS | Google が用意した、コンテナを動かすための OS |
+| タグ | イメージに付ける名前の一部（`worker:cpu` の `cpu`）。Step 7 では `worker:gpu` を作る |
 
 ## 2. VM で動かすプログラムを作る
 
@@ -127,12 +126,12 @@ if __name__ == "__main__":
     main()
 ```
 
-| 部分 | していること                                                                                                             |
-| ---- | ------------------------------------------------------------------------------------------------------------------------ |
-| ①    | `gs://バケット名/input/動画.mp4` の形で指定された動画を、Cloud Storage からコンテナの中（`/tmp/work`）にダウンロードする |
-| ②    | Step 2 の `video.py` の `run()` で認識する。画面表示はしない                                                             |
-| ③    | 結果の3つのファイルを、Cloud Storage の `output/動画のID/` に保存する。Step 4 の 3-3 と同じ置き方                        |
-| ④    | Step 4 の `cloud_client.py` で、まとめを API に送る。ID トークンは、VM に付けたアカウントで取る                          |
+| 部分 | していること |
+|---|---|
+| ① | `gs://バケット名/input/動画.mp4` の形で指定された動画を、Cloud Storage からコンテナの中（`/tmp/work`）にダウンロードする |
+| ② | Step 2 の `video.py` の `run()` で認識する。画面表示はしない |
+| ③ | 結果の3つのファイルを、Cloud Storage の `output/動画のID/` に保存する。Step 4 の 3-3 と同じ置き方 |
+| ④ | Step 4 の `cloud_client.py` で、まとめを API に送る。ID トークンは、VM に付けたアカウントで取る |
 
 `video.py` と `cloud_client.py` は書き換えずに、そのまま使います。
 
@@ -182,25 +181,25 @@ RUN python -c "from ultralytics import settings; settings.update({'sync': False}
 ENTRYPOINT ["python", "run_job.py"]
 ```
 
-| 行                                                       | 意味                                                                                                                                                          |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `FROM python:3.13-slim`                                  | Python 3.13 の入った小さな Linux（Debian）から始める。`.python-version` と同じ版                                                                              |
-| `COPY --from=ghcr.io/astral-sh/uv:0.13.7 ...`            | uv を入れる。ローカルの `uv --version` と同じ版にする                                                                                                         |
-| `apt-get install ... libgl1 libglib2.0-0`                | OpenCV が使う部品。Step 1 の 1-2 で WSL に入れたものと同じ                                                                                                    |
-| `ENV ... UV_PYTHON_DOWNLOADS=never UV_NO_CACHE=1`        | uv の設定。Python はイメージに入っているものを使い、ダウンロードしたファイルの控えをイメージに残さない（残すと約1.5GB 大きくなる）                            |
-| `uv sync --frozen --no-dev --no-install-project`         | `uv.lock` に書かれた版どおりにライブラリを入れる。CPU 版の PyTorch も、Step 1 の設定どおりに入る。開発用（pytest・Video Intelligence のライブラリ）は入れない |
-| `COPY video.py cloud_client.py run_job.py yolo11n.pt ./` | 必要なプログラムとモデルだけを入れる。Step 3・5 のプログラムは入れない                                                                                        |
-| `useradd` ・ `USER appuser`                              | 管理者ではない利用者で動かす                                                                                                                                  |
-| `RUN python -c "..."`                                    | Ultralytics の利用状況の送信を止め、枠のラベルを描くフォント（`Arial.ttf`）を先にダウンロードしておく                                                         |
-| `ENTRYPOINT ["python", "run_job.py"]`                    | コンテナを動かすと、`run_job.py` が動く。`docker run` の最後に書いた値（`gs://...`）が、そのまま `run_job.py` に渡る                                          |
+| 行 | 意味 |
+|---|---|
+| `FROM python:3.13-slim` | Python 3.13 の入った小さな Linux（Debian）から始める。`.python-version` と同じ版 |
+| `COPY --from=ghcr.io/astral-sh/uv:0.13.7 ...` | uv を入れる。ローカルの `uv --version` と同じ版にする |
+| `apt-get install ... libgl1 libglib2.0-0` | OpenCV が使う部品。Step 1 の 1-2 で WSL に入れたものと同じ |
+| `ENV ... UV_PYTHON_DOWNLOADS=never UV_NO_CACHE=1` | uv の設定。Python はイメージに入っているものを使い、ダウンロードしたファイルの控えをイメージに残さない（残すと約1.5GB 大きくなる） |
+| `uv sync --frozen --no-dev --no-install-project` | `uv.lock` に書かれた版どおりにライブラリを入れる。CPU 版の PyTorch も、Step 1 の設定どおりに入る。開発用（pytest・Video Intelligence のライブラリ）は入れない |
+| `COPY video.py cloud_client.py run_job.py yolo11n.pt ./` | 必要なプログラムとモデルだけを入れる。Step 3・5 のプログラムは入れない |
+| `useradd` ・ `USER appuser` | 管理者ではない利用者で動かす |
+| `RUN python -c "..."` | Ultralytics の利用状況の送信を止め、枠のラベルを描くフォント（`Arial.ttf`）を先にダウンロードしておく |
+| `ENTRYPOINT ["python", "run_job.py"]` | コンテナを動かすと、`run_job.py` が動く。`docker run` の最後に書いた値（`gs://...`）が、そのまま `run_job.py` に渡る |
 
 ### 3-2. イメージに入れないファイルを決める
 
 イメージを作るときには、プロジェクトのフォルダの中身が Docker（ローカル）や Cloud Build（クラウド）に送られます。人が写った動画や、大きな仮想環境（`.venv`）を送らないように、送らないファイルを2つのファイルに書きます。
 
-| ファイル        | 使われる場面                               |
-| --------------- | ------------------------------------------ |
-| `.dockerignore` | ローカルの `docker build`（第4章）         |
+| ファイル | 使われる場面 |
+|---|---|
+| `.dockerignore` | ローカルの `docker build`（第4章） |
 | `.gcloudignore` | クラウドの `gcloud builds submit`（第5章） |
 
 `.dockerignore` を次の内容で作ります。
@@ -284,12 +283,12 @@ time docker run --rm --network none \
   recognition-worker:cpu video.py --source /data/sample.mp4 --out-dir /data/out
 ```
 
-| オプション                             | 意味                                                                                               |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `--rm`                                 | 終わったらコンテナを消す                                                                           |
-| `--network none`                       | インターネットにつながない状態で動かす。モデルやフォントのダウンロードが要らないことを確かめるため |
-| `-v 手元のパス:コンテナの中のパス`     | 手元のファイル・フォルダを、コンテナの中から使えるようにする（`:ro` は読むだけ）                   |
-| `--entrypoint python ... video.py ...` | `run_job.py` の代わりに、`video.py` を動かす                                                       |
+| オプション | 意味 |
+|---|---|
+| `--rm` | 終わったらコンテナを消す |
+| `--network none` | インターネットにつながない状態で動かす。モデルやフォントのダウンロードが要らないことを確かめるため |
+| `-v 手元のパス:コンテナの中のパス` | 手元のファイル・フォルダを、コンテナの中から使えるようにする（`:ro` は読むだけ） |
+| `--entrypoint python ... video.py ...` | `run_job.py` の代わりに、`video.py` を動かす |
 
 ```text
 保存しました: /data/out/summary.json
@@ -324,11 +323,11 @@ settings.json
 "sync": false
 ```
 
-| 表示            | 意味                                             |
-| --------------- | ------------------------------------------------ |
-| `appuser`       | 管理者ではない利用者で動いている                 |
-| `Arial.ttf`     | 枠のラベルを描くフォントが、イメージに入っている |
-| `"sync": false` | Ultralytics の利用状況の送信が止まっている       |
+| 表示 | 意味 |
+|---|---|
+| `appuser` | 管理者ではない利用者で動いている |
+| `Arial.ttf` | 枠のラベルを描くフォントが、イメージに入っている |
+| `"sync": false` | Ultralytics の利用状況の送信が止まっている |
 
 試し終わったら、`out_docker/` は削除して構いません（`rm -r out_docker`）。
 
@@ -362,6 +361,14 @@ time gcloud builds submit --tag="${IMAGE}:cpu" .
 gcloud artifacts docker images list ${REGION}-docker.pkg.dev/${PROJECT_ID}/recognition
 ```
 
+> **コンソールで確かめる**
+> 「Cloud Build」→「履歴」
+> - 新しいビルドが「成功」になっている。開くと、Dockerfile の1行ずつ（`apt-get`・`uv sync` など）の実行のログと、それぞれにかかった時間が見られる。どこに時間がかかったかが分かる
+> - 「実行の詳細」で、ビルドに使われたサービスアカウント（Step 4 の 2-6 で権限を付けたもの）が確かめられる
+>
+> 「Artifact Registry」→「リポジトリ」→ `recognition` → `worker`
+> - タグ `cpu` の付いたイメージがあり、大きさ（圧縮した大きさ。600MB 前後）と作成日時が表示されている
+
 ## 6. VM の準備をする
 
 ### 6-1. VM 専用のサービスアカウントを作る
@@ -385,13 +392,28 @@ gcloud artifacts repositories add-iam-policy-binding recognition \
   --location=$REGION --member="serviceAccount:${WORKER_SA}" --role="roles/artifactregistry.reader"
 ```
 
-| 付けたロール                  | 付けた場所                   | できること             |
-| ----------------------------- | ---------------------------- | ---------------------- |
-| Storage オブジェクト ユーザー | このバケットだけ             | 動画の取得・結果の保存 |
-| Cloud Run 起動元              | `recognition-api` だけ       | API を呼ぶ             |
-| Artifact Registry 読み取り    | `recognition` リポジトリだけ | イメージを取ってくる   |
+| 付けたロール | 付けた場所 | できること |
+|---|---|---|
+| Storage オブジェクト ユーザー | このバケットだけ | 動画の取得・結果の保存 |
+| Cloud Run 起動元 | `recognition-api` だけ | API を呼ぶ |
+| Artifact Registry 読み取り | `recognition` リポジトリだけ | イメージを取ってくる |
 
 プロジェクト全体ではなく、使う場所にだけ権限を付けているのがポイントです。この VM からは、他のバケットのファイルを読んだり、Firestore に直接書き込んだりはできません。
+
+> **コンソールで確かめる**
+> 権限を「付けた場所」ごとに、画面の見る場所も変わります。
+>
+> 「IAM と管理」→「IAM」
+> - `recognition-worker@…` の行が**無い**（または、ロールが空）。プロジェクト全体には権限を付けていないため
+>
+> 「Cloud Storage」→「バケット」→ `プロジェクトID-recognition-data` →「権限」タブ
+> - `recognition-worker@…` に「Storage オブジェクト ユーザー」が付いている
+>
+> 「Cloud Run」→「サービス」→ `recognition-api` のチェックボックスを選ぶ →「権限」
+> - `recognition-worker@…` に「Cloud Run 起動元」が付いている
+>
+> 「Artifact Registry」→「リポジトリ」→ `recognition` のチェックボックスを選ぶ →「権限を表示」
+> - `recognition-worker@…` に「Artifact Registry 読み取り」が付いている
 
 ### 6-2. VM で処理する動画を用意する
 
@@ -417,13 +439,19 @@ gcloud compute instances create recognition-cpu \
   --scopes=cloud-platform
 ```
 
-| オプション                                                 | 意味                                                                                         |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `--zone=asia-northeast1-b`                                 | 東京の b ゾーンに作る                                                                        |
-| `--machine-type=e2-standard-4`                             | CPU 4つ・メモリ 16GB                                                                         |
-| `--image-family=cos-stable` ・ `--image-project=cos-cloud` | OS は Container-Optimized OS（Docker 入り）                                                  |
-| `--service-account=$WORKER_SA`                             | 6-1 で作った専用のアカウントを付ける                                                         |
-| `--scopes=cloud-platform`                                  | 使える範囲は、アカウントに付けたロールで決める（ロールで絞っているので、ここは広くしてよい） |
+| オプション | 意味 |
+|---|---|
+| `--zone=asia-northeast1-b` | 東京の b ゾーンに作る |
+| `--machine-type=e2-standard-4` | CPU 4つ・メモリ 16GB |
+| `--image-family=cos-stable` ・ `--image-project=cos-cloud` | OS は Container-Optimized OS（Docker 入り） |
+| `--service-account=$WORKER_SA` | 6-1 で作った専用のアカウントを付ける |
+| `--scopes=cloud-platform` | 使える範囲は、アカウントに付けたロールで決める（ロールで絞っているので、ここは広くしてよい） |
+
+> **コンソールで確かめる**
+> 「Compute Engine」→「VM インスタンス」
+> - `recognition-cpu` があり、状態が緑のチェック（実行中）になっている。**この状態の間、料金がかかっている**
+> - `recognition-cpu` を開くと、マシンタイプ（`e2-standard-4`）、ゾーン、ブートディスク（Container-Optimized OS）、「API と ID の管理」のサービスアカウント（`recognition-worker@…`）が確かめられる
+> - 一覧の「接続」の列にある「SSH」を押すと、ブラウザの中で VM にログインすることもできる（7-3 の代わりに使える）
 
 ### 7-2. API の URL をメモする
 
@@ -485,8 +513,15 @@ exit
 gcloud storage ls $BUCKET/output/vm-test/
 ```
 
-- Cloud Storage：`output/vm-test/` に3つのファイルがある
-- Firestore：Google Cloud Console の「Firestore」→「データ」で、`videos` の下に `vm-test` がある
+> **コンソールで確かめる**
+> 「Cloud Storage」→「バケット」→ `プロジェクトID-recognition-data` →「オブジェクト」タブ
+> - `output/vm-test/` に3つのファイルがある。作成日時が、VM で動かした時刻になっている
+>
+> 「Firestore」→「データベース」→ `(default)` →「Firestore Studio」
+> - `videos` の下に、`sample` と並んで `vm-test` がある。`created_at` が VM で動かした時刻になっている
+>
+> 「Cloud Run」→「サービス」→ `recognition-api` →「ログ」タブ
+> - VM からの `POST /summaries` が `201` として記録されている（VM のサービスアカウントの ID トークンで、認証を通った）
 
 ## 8. VM を削除する
 
@@ -498,38 +533,45 @@ gcloud compute instances delete recognition-cpu --zone=${REGION}-b
 
 `Do you want to continue (Y/n)?` と聞かれたら `Y` を押します。VM を作り直すのは、7-1 のコマンドですぐにできます。イメージ・バケット・API は残しておきます（Step 7・8 で使う）。
 
+> **コンソールで確かめる**
+> 「Compute Engine」→「VM インスタンス」
+> - `recognition-cpu` が一覧から無くなっている
+>
+> 「Compute Engine」→「ディスク」
+> - `recognition-cpu` のディスクも残っていない（VM と一緒に削除される）。残っていると、ディスクの料金がかかり続ける
+
 ## 9. ローカルとクラウドの比較
 
-| 比較項目                            | ローカル PC（WSL）                   | Compute Engine の VM                                                       |
-| ----------------------------------- | ------------------------------------ | -------------------------------------------------------------------------- |
-| OS                                  | Ubuntu 24.04                         | Container-Optimized OS の上の、コンテナの中の Debian（`python:3.13-slim`） |
-| 認識プログラム（`video.py`）        | 同じ                                 | 同じ                                                                       |
-| AI モデル                           | 同じ（`yolo11n.pt`）                 | 同じ（イメージに含める）                                                   |
-| Python・ライブラリ                  | `uv.lock` どおり                     | 同じ `uv.lock` どおり                                                      |
-| PyTorch                             | CPU 版                               | CPU 版                                                                     |
-| 画面表示                            | `--show` で表示できる                | なし（動画ファイルに書き出す）                                             |
-| 動画の置き場所                      | 手元のファイル                       | Cloud Storage                                                              |
-| 結果の保存先                        | `out/`（必要なら手で送る）           | Cloud Storage と、API 経由で Firestore                                     |
-| Google Cloud を使うときのアカウント | 自分のアカウント（ADC・ID トークン） | VM に付けたサービスアカウント                                              |
-| 費用                                | 無料                                 | 動かしている時間で課金                                                     |
+| 比較項目 | ローカル PC（WSL） | Compute Engine の VM |
+|---|---|---|
+| OS | Ubuntu 24.04 | Container-Optimized OS の上の、コンテナの中の Debian（`python:3.13-slim`） |
+| 認識プログラム（`video.py`） | 同じ | 同じ |
+| AI モデル | 同じ（`yolo11n.pt`） | 同じ（イメージに含める） |
+| Python・ライブラリ | `uv.lock` どおり | 同じ `uv.lock` どおり |
+| PyTorch | CPU 版 | CPU 版 |
+| 画面表示 | `--show` で表示できる | なし（動画ファイルに書き出す） |
+| 動画の置き場所 | 手元のファイル | Cloud Storage |
+| 結果の保存先 | `out/`（必要なら手で送る） | Cloud Storage と、API 経由で Firestore |
+| Google Cloud を使うときのアカウント | 自分のアカウント（ADC・ID トークン） | VM に付けたサービスアカウント |
+| 費用 | 無料 | 動かしている時間で課金 |
 
 ## 10. うまくいかないとき
 
-| 症状                                                   | 原因と対処                                                                                                                                                                       |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `docker build` で `yolo11n.pt: not found`              | プロジェクトのフォルダに `yolo11n.pt` が無い。`uv run python main.py`（Step 1）を実行するとダウンロードされる                                                                    |
-| `gcloud builds submit` で `yolo11n.pt` が見つからない  | `.gcloudignore` が無く、`.gitignore`（`*.pt`）が使われている。3-2 の `.gcloudignore` を作る                                                                                      |
-| `gcloud builds submit` で `PERMISSION_DENIED`          | Step 4 の 2-6（Cloud Build の権限）を確かめる                                                                                                                                    |
-| ビルドで `uv.lock` を読めない                          | Dockerfile の uv の版が、ローカルの `uv --version` より古い。同じ版にする                                                                                                        |
-| 4-3 で `Permission denied`（`/data/out` に書けない）   | コンテナの中の利用者が、手元の `out_docker` に書き込めない。`chmod 777 out_docker` を実行してからやり直す                                                                        |
-| ビルドで `libglib2.0-0` が見つからない                 | Debian の新しい版で部品の名前が変わった可能性がある。`libglib2.0-0t64` に書き換えて試す                                                                                          |
-| `gcloud compute ssh` がつながらない                    | 会社のネットワークや、プロジェクトのファイアウォールで SSH が止められている可能性がある。`--tunnel-through-iap` を付けて試す（IAP 用のファイアウォールの設定が必要な場合がある） |
-| VM で `docker: permission denied`                      | `docker` の前に `sudo` を付ける。その場合は `docker-credential-gcr configure-docker ...` にも `sudo` を付けて、もう一度実行する                                                  |
-| VM で `unauthorized` や `denied`（イメージを取れない） | `docker-credential-gcr configure-docker` を実行していない、または 6-1 の Artifact Registry 読み取りのロールが無い                                                                |
-| `403`（`storage.objects.get` など）                    | 6-1 のバケットへのロールが無い、またはバケットの名前・動画の場所が違う                                                                                                           |
-| `cloud_client.py` で `403 Forbidden`                   | 6-1 の Cloud Run 起動元のロールが無い。付けてから1〜2分待つ                                                                                                                      |
-| `KeyError: 'API_URL'`                                  | `docker run` の `-e API_URL=...` を忘れている                                                                                                                                    |
-| VM での処理がとても遅い                                | `e2-standard-4` は CPU だけ。速さは Step 7 で GPU と比べる                                                                                                                       |
+| 症状 | 原因と対処 |
+|---|---|
+| `docker build` で `yolo11n.pt: not found` | プロジェクトのフォルダに `yolo11n.pt` が無い。`uv run python main.py`（Step 1）を実行するとダウンロードされる |
+| `gcloud builds submit` で `yolo11n.pt` が見つからない | `.gcloudignore` が無く、`.gitignore`（`*.pt`）が使われている。3-2 の `.gcloudignore` を作る |
+| `gcloud builds submit` で `PERMISSION_DENIED` | Step 4 の 2-6（Cloud Build の権限）を確かめる |
+| ビルドで `uv.lock` を読めない | Dockerfile の uv の版が、ローカルの `uv --version` より古い。同じ版にする |
+| 4-3 で `Permission denied`（`/data/out` に書けない） | コンテナの中の利用者が、手元の `out_docker` に書き込めない。`chmod 777 out_docker` を実行してからやり直す |
+| ビルドで `libglib2.0-0` が見つからない | Debian の新しい版で部品の名前が変わった可能性がある。`libglib2.0-0t64` に書き換えて試す |
+| `gcloud compute ssh` がつながらない | 会社のネットワークや、プロジェクトのファイアウォールで SSH が止められている可能性がある。`--tunnel-through-iap` を付けて試す（IAP 用のファイアウォールの設定が必要な場合がある） |
+| VM で `docker: permission denied` | `docker` の前に `sudo` を付ける。その場合は `docker-credential-gcr configure-docker ...` にも `sudo` を付けて、もう一度実行する |
+| VM で `unauthorized` や `denied`（イメージを取れない） | `docker-credential-gcr configure-docker` を実行していない、または 6-1 の Artifact Registry 読み取りのロールが無い |
+| `403`（`storage.objects.get` など） | 6-1 のバケットへのロールが無い、またはバケットの名前・動画の場所が違う |
+| `cloud_client.py` で `403 Forbidden` | 6-1 の Cloud Run 起動元のロールが無い。付けてから1〜2分待つ |
+| `KeyError: 'API_URL'` | `docker run` の `-e API_URL=...` を忘れている |
+| VM での処理がとても遅い | `e2-standard-4` は CPU だけ。速さは Step 7 で GPU と比べる |
 
 ## 11. 完了条件
 
@@ -537,7 +579,8 @@ gcloud compute instances delete recognition-cpu --zone=${REGION}-b
 - [ ] Cloud Build でイメージを作り、Artifact Registry に保存した
 - [ ] VM で処理した結果が、Cloud Storage の `output/vm-test/` と Firestore の `videos/vm-test` に入った
 - [ ] VM での処理時間を記録した
-- [ ] VM を削除した
+- [ ] VM を削除した（コンソールの「VM インスタンス」と「ディスク」に残っていない）
+- [ ] VM のサービスアカウントの権限が、バケット・API・リポジトリのそれぞれにだけ付いていることを、コンソールで確かめた
 
 ## 12. このあとの Step とのつながり
 
@@ -560,11 +603,11 @@ git add run_job.py Dockerfile .dockerignore .gcloudignore cloud-env.sh
 git commit -m "Step 6: 認識処理を Docker にして Compute Engine で動かす"
 ```
 
-| Step 6 で用意したもの                | 使う Step | 使い方                                                            |
-| ------------------------------------ | --------- | ----------------------------------------------------------------- |
-| `Dockerfile`・`.gcloudignore`        | Step 7    | GPU 版の PyTorch を入れたイメージ（`worker:gpu`）を同じ方法で作る |
-| VM 用のサービスアカウント            | Step 7    | GPU 付きの VM にも同じアカウントを付ける                          |
-| VM での処理時間                      | Step 7    | GPU 付きの VM と比べる                                            |
-| Artifact Registry・VM 用のアカウント | Step 8    | 後片付けで削除する                                                |
+| Step 6 で用意したもの | 使う Step | 使い方 |
+|---|---|---|
+| `Dockerfile`・`.gcloudignore` | Step 7 | GPU 版の PyTorch を入れたイメージ（`worker:gpu`）を同じ方法で作る |
+| VM 用のサービスアカウント | Step 7 | GPU 付きの VM にも同じアカウントを付ける |
+| VM での処理時間 | Step 7 | GPU 付きの VM と比べる |
+| Artifact Registry・VM 用のアカウント | Step 8 | 後片付けで削除する |
 
 次は Step 7「GPU を使って性能を比べる（任意）」に進みます。GPU を使わない場合は、Step 8「後片付け」に進みます。

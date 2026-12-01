@@ -1,8 +1,3 @@
----
-sidebar_position: 5
-title: 【画像認識ハンズオン】Step 4
----
-
 # Step 4 詳細手順：Google Cloud に結果を保存する
 
 [[image-video-recognition-google-cloud-handson]] の Step 4 を、普段 Python や Google Cloud を使わない人でも進められるように詳しく書いた手順書です。[[image-video-recognition-step3-person-analysis]]（Step 3）までが終わっていることが前提です。
@@ -24,20 +19,20 @@ flowchart LR
   API --> FS[("Firestore<br>動画・人物ごとのまとめ")]
 ```
 
-| サービス      | 作るもの                     | 入れるもの                                                 |
-| ------------- | ---------------------------- | ---------------------------------------------------------- |
+| サービス | 作るもの | 入れるもの |
+|---|---|---|
 | Cloud Storage | バケット（ファイルの置き場） | 元の動画、枠付きの動画、`detections.jsonl`、`summary.json` |
-| Firestore     | データベース                 | 動画ごと・人物ごとのまとめ（`summary.json` の中身）        |
-| Cloud Run     | API（認証あり）              | `summary.json` を受け取り、Firestore に保存するプログラム  |
+| Firestore | データベース | 動画ごと・人物ごとのまとめ（`summary.json` の中身） |
+| Cloud Run | API（認証あり） | `summary.json` を受け取り、Firestore に保存するプログラム |
 
 ### かかる時間
 
-| 作業                                 | 目安     |
-| ------------------------------------ | -------- |
-| Google Cloud の準備（第2章）         | 1時間    |
-| Cloud Storage・Firestore（第3〜4章） | 30分     |
-| API を作ってデプロイする（第5章）    | 1〜2時間 |
-| ローカルから送る・確かめる（第6章）  | 30分     |
+| 作業 | 目安 |
+|---|---|
+| Google Cloud の準備（第2章） | 1時間 |
+| Cloud Storage・Firestore（第3〜4章） | 30分 |
+| API を作ってデプロイする（第5章） | 1〜2時間 |
+| ローカルから送る・確かめる（第6章） | 30分 |
 
 ### 前提
 
@@ -51,47 +46,66 @@ flowchart LR
 
 ### このステップの作り方と、その理由
 
-| 作り方                                                                                                    | 理由                                                                                                                                      |
-| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 作り方 | 理由 |
+|---|---|
 | Firestore には**人物ごとのまとめだけ**を入れ、フレームごとの細かいデータは Cloud Storage にファイルで置く | Firestore は書き込みの件数で課金されます。Step 2 のサンプル動画でも、フレームごとだと 4,499 件、まとめなら 32 件（動画1件＋人物31件）です |
-| API は**認証あり**で公開する                                                                              | 誰でもデータを書き込める API にしないためです。呼べるのは、許可したアカウントだけです                                                     |
-| **サービスアカウントの鍵（JSON ファイル）を作らない**                                                     | 鍵ファイルは漏れると誰でも使えてしまいます。ローカルでは自分のログイン、クラウドではサービスに付けたアカウントを使います                  |
-| API には、必要な権限（Firestore の読み書き）だけを持つ**専用のアカウント**を付ける                        | 万一 API が悪用されても、できることを最小限にするためです                                                                                 |
-| API が受け取る項目と値の範囲を決め、それ以外は受け付けない                                                | 想定外のデータ（余計な項目、長すぎる ID など）を保存しないためです                                                                        |
-| バケットは**非公開**にし、30日で自動削除する                                                              | 人が写った動画を置くためです（計画の第3章 3-1「使う映像のルール」）                                                                       |
-| リージョンは**東京**（`asia-northeast1`）にそろえる                                                       | 人物の映像を国内に置くためです                                                                                                            |
-| API は本体とは別のフォルダ（`api/`）・別の uv プロジェクトにする                                          | API には AI のライブラリ（PyTorch など）が不要です。API のイメージを小さく保てます                                                        |
-| デプロイする前に、手元のテストで API の動きを確かめる                                                     | クラウドに上げてから間違いに気づくより、早く・安く直せます                                                                                |
+| API は**認証あり**で公開する | 誰でもデータを書き込める API にしないためです。呼べるのは、許可したアカウントだけです |
+| **サービスアカウントの鍵（JSON ファイル）を作らない** | 鍵ファイルは漏れると誰でも使えてしまいます。ローカルでは自分のログイン、クラウドではサービスに付けたアカウントを使います |
+| API には、必要な権限（Firestore の読み書き）だけを持つ**専用のアカウント**を付ける | 万一 API が悪用されても、できることを最小限にするためです |
+| API が受け取る項目と値の範囲を決め、それ以外は受け付けない | 想定外のデータ（余計な項目、長すぎる ID など）を保存しないためです |
+| バケットは**非公開**にし、30日で自動削除する | 人が写った動画を置くためです（計画の第3章 3-1「使う映像のルール」） |
+| リージョンは**東京**（`asia-northeast1`）にそろえる | 人物の映像を国内に置くためです |
+| API は本体とは別のフォルダ（`api/`）・別の uv プロジェクトにする | API には AI のライブラリ（PyTorch など）が不要です。API のイメージを小さく保てます |
+| デプロイする前に、手元のテストで API の動きを確かめる | クラウドに上げてから間違いに気づくより、早く・安く直せます |
+
+### 進め方：CLI で操作し、コンソールで確かめる
+
+Google Cloud は、ブラウザの画面（**Google Cloud Console**）でも、コマンド（**gcloud CLI**）でも操作できます。このハンズオンでは、次のように使い分けます。
+
+| 使うもの | 使う場面 | 理由 |
+|---|---|---|
+| CLI（gcloud） | 作る・設定する・削除する | 手順をそのまま再現でき、間違いに気づきやすく、実行したコマンドが作業記録になる。あとで自動化（スクリプトや Terraform）にもつなげられる |
+| コンソール | 確かめる・見渡す・ログや料金を見る | 作ったものの全体や設定を、目で見て理解できる |
+| コンソール | 課金・予算・割り当ての申請 | 画面で行うほうが分かりやすい（2-1 など） |
+
+手順の途中にある **「コンソールで確かめる」** の囲みでは、CLI で行った操作の結果を、コンソールのどこで、何を見ればよいかを書いています。コマンドが成功したら、囲みのとおりに画面でも確かめます。
+
+コンソールを使うときの共通の注意です。
+
+- コンソールは `https://console.cloud.google.com/` で開きます
+- **画面の上部のプロジェクトの選択で、ハンズオンのプロジェクトが選ばれていることを毎回確かめます。** 別のプロジェクトを見ていると、作ったものが「無い」ように見えます
+- 左のメニューに目的のサービスが見つからないときは、画面の上部の検索欄にサービス名（例：`Cloud Storage`）を入れて開きます
+- 画面の名前や配置は、ときどき変わります。囲みに書いた名前と少し違っても、近い名前のものを開きます
 
 ### セキュリティの考え方
 
 このステップは、インターネットに公開する API を作ります。どの対策をどこで行っているかを、まとめておきます。
 
-| 対策                                 | このステップでの扱い                                                                                                                                 |
-| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 認証（誰が呼んだか）                 | Cloud Run の機能で、ID トークンの無い呼び出しを拒否する（5-7）。プログラムの中で認証を作らない                                                       |
-| 認可（呼んでよい人か）               | Cloud Run の「起動元」（`roles/run.invoker`）を持つアカウントだけが呼べる。いまは自分（プロジェクトのオーナー）だけ。Step 6 で VM のアカウントを足す |
-| 秘密情報                             | 鍵ファイル・パスワードを作らない。ID トークンは画面やファイルに残さない                                                                              |
-| 入力のチェック                       | 受け取る項目を決め、それ以外の項目・範囲外の値は拒否する（5-2）                                                                                      |
-| ログ                                 | 受け取ったデータ（人物に関する情報）をログに出さない                                                                                                 |
-| 通信                                 | Cloud Run の URL は HTTPS だけ                                                                                                                       |
-| 費用の上限                           | API の同時に動く数を2までにする（`--max-instances=2`）。予算アラートを設定する                                                                       |
-| ブラウザ向けの対策（CORS・CSP など） | この API はブラウザから呼ばないので、設定しない。説明のページ（`/docs`）も公開しない                                                                 |
-| 呼び出し回数の制限                   | 呼べるのは許可したアカウントだけなので、このハンズオンでは設けない                                                                                   |
+| 対策 | このステップでの扱い |
+|---|---|
+| 認証（誰が呼んだか） | Cloud Run の機能で、ID トークンの無い呼び出しを拒否する（5-7）。プログラムの中で認証を作らない |
+| 認可（呼んでよい人か） | Cloud Run の「起動元」（`roles/run.invoker`）を持つアカウントだけが呼べる。いまは自分（プロジェクトのオーナー）だけ。Step 6 で VM のアカウントを足す |
+| 秘密情報 | 鍵ファイル・パスワードを作らない。ID トークンは画面やファイルに残さない |
+| 入力のチェック | 受け取る項目を決め、それ以外の項目・範囲外の値は拒否する（5-2） |
+| ログ | 受け取ったデータ（人物に関する情報）をログに出さない |
+| 通信 | Cloud Run の URL は HTTPS だけ |
+| 費用の上限 | API の同時に動く数を2までにする（`--max-instances=2`）。予算アラートを設定する |
+| ブラウザ向けの対策（CORS・CSP など） | この API はブラウザから呼ばないので、設定しない。説明のページ（`/docs`）も公開しない |
+| 呼び出し回数の制限 | 呼べるのは許可したアカウントだけなので、このハンズオンでは設けない |
 
 ## 1. 用語
 
-| 用語                                        | 意味                                                                                                                           |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| プロジェクト                                | Google Cloud でリソース（バケット・API など）と課金をまとめる単位。プロジェクト ID（例：`recognition-handson-1234`）で区別する |
-| リージョン                                  | データセンターの場所。東京は `asia-northeast1`                                                                                 |
-| バケット                                    | Cloud Storage のファイルの置き場。名前は世界で1つだけ                                                                          |
-| コレクション・ドキュメント                  | Firestore のデータの入れ物。コレクション（フォルダのようなもの）の中にドキュメント（1件のデータ）が入る                        |
-| サービスアカウント                          | 人ではなく、プログラム（API や VM）が使う Google Cloud のアカウント                                                            |
-| ロール                                      | 「Firestore を読み書きできる」などの権限のまとまり。アカウントに付けて使う                                                     |
-| ADC（アプリケーションのデフォルト認証情報） | ローカルの Python プログラムが Google Cloud を使うときの、自分のログイン情報                                                   |
-| ID トークン                                 | 「このアカウントからの呼び出しです」と証明する、有効期限1時間の文字列。API を呼ぶときに付ける                                  |
-| デプロイ                                    | プログラムをクラウドに置いて、動く状態にすること                                                                               |
+| 用語 | 意味 |
+|---|---|
+| プロジェクト | Google Cloud でリソース（バケット・API など）と課金をまとめる単位。プロジェクト ID（例：`recognition-handson-1234`）で区別する |
+| リージョン | データセンターの場所。東京は `asia-northeast1` |
+| バケット | Cloud Storage のファイルの置き場。名前は世界で1つだけ |
+| コレクション・ドキュメント | Firestore のデータの入れ物。コレクション（フォルダのようなもの）の中にドキュメント（1件のデータ）が入る |
+| サービスアカウント | 人ではなく、プログラム（API や VM）が使う Google Cloud のアカウント |
+| ロール | 「Firestore を読み書きできる」などの権限のまとまり。アカウントに付けて使う |
+| ADC（アプリケーションのデフォルト認証情報） | ローカルの Python プログラムが Google Cloud を使うときの、自分のログイン情報 |
+| ID トークン | 「このアカウントからの呼び出しです」と証明する、有効期限1時間の文字列。API を呼ぶときに付ける |
+| デプロイ | プログラムをクラウドに置いて、動く状態にすること |
 
 ## 2. Google Cloud の準備
 
@@ -190,24 +204,29 @@ gcloud services enable \
   videointelligence.googleapis.com
 ```
 
-| サービス                            | 使う Step                        |
-| ----------------------------------- | -------------------------------- |
-| Cloud Run・Firestore・Cloud Storage | Step 4                           |
-| Artifact Registry・Cloud Build      | Step 4（API のデプロイ）・Step 6 |
-| Video Intelligence API              | Step 5                           |
-| Compute Engine                      | Step 6・7                        |
+| サービス | 使う Step |
+|---|---|
+| Cloud Run・Firestore・Cloud Storage | Step 4 |
+| Artifact Registry・Cloud Build | Step 4（API のデプロイ）・Step 6 |
+| Video Intelligence API | Step 5 |
+| Compute Engine | Step 6・7 |
+
+> **コンソールで確かめる**
+> 「API とサービス」→「有効な API とサービス」
+> - 一覧に、Cloud Run Admin API・Cloud Firestore API・Cloud Storage API・Artifact Registry API・Cloud Build API・Compute Engine API・Cloud Video Intelligence API が並んでいる
+> - それぞれをクリックすると、「指標」でリクエストの数やエラーの数を見られる（Step 5 で使う）
 
 ### 2-6. Cloud Build の権限を設定する
 
 5-8 の `gcloud run deploy --source` と、Step 6 の `gcloud builds submit` は、裏で **Cloud Build**（クラウドで Docker イメージを作るサービス）を使います。権限は、ビルドを頼む人と、ビルドを実行するサービスアカウントの2か所に必要です。
 
-| 誰に                               | ロール                                                        | 用途                                           |
-| ---------------------------------- | ------------------------------------------------------------- | ---------------------------------------------- |
-| ビルドを頼むユーザー               | Cloud Build 編集者（`roles/cloudbuild.builds.editor`）        | ビルドの作成・実行                             |
-| ビルドを実行するサービスアカウント | Artifact Registry 書き込み（`roles/artifactregistry.writer`） | Docker イメージの保存                          |
-| 同上                               | ログ書き込み（`roles/logging.logWriter`）                     | ビルドのログの出力                             |
-| 同上                               | Storage バケット閲覧者（`roles/storage.bucketViewer`）        | ビルド用のバケットの参照                       |
-| 同上                               | Storage オブジェクト ユーザー（`roles/storage.objectUser`）   | ビルド用のバケットへのソースのアップロードなど |
+| 誰に | ロール | 用途 |
+|---|---|---|
+| ビルドを頼むユーザー | Cloud Build 編集者（`roles/cloudbuild.builds.editor`） | ビルドの作成・実行 |
+| ビルドを実行するサービスアカウント | Artifact Registry 書き込み（`roles/artifactregistry.writer`） | Docker イメージの保存 |
+| 同上 | ログ書き込み（`roles/logging.logWriter`） | ビルドのログの出力 |
+| 同上 | Storage バケット閲覧者（`roles/storage.bucketViewer`） | ビルド用のバケットの参照 |
+| 同上 | Storage オブジェクト ユーザー（`roles/storage.objectUser`） | ビルド用のバケットへのソースのアップロードなど |
 
 プロジェクトのオーナー（2-1 でプロジェクトを作った自分）は、ユーザー側の権限を最初から持っています。オーナーでない人がビルドするときだけ、Cloud Build 編集者を付けます。
 
@@ -232,6 +251,12 @@ done
 
 Step 6 の VM には、この既定のアカウントではなく、専用のサービスアカウントを付けます。そうすれば、上の権限が VM に渡ることはありません。
 
+> **コンソールで確かめる**
+> 「IAM と管理」→「IAM」
+> - 「プリンシパル」（権限を持つアカウント）の一覧で、`プロジェクト番号-compute@developer.gserviceaccount.com` の行を探す
+> - 「ロール」の列に、Artifact Registry 書き込み・ログ書き込み・Storage バケット閲覧者・Storage オブジェクト ユーザーの4つが並んでいる
+> - 自分のアカウントの行には「オーナー」が付いている
+
 ## 3. Cloud Storage にファイルを保存する
 
 ### 3-1. バケットを作る
@@ -243,11 +268,11 @@ gcloud storage buckets create $BUCKET \
   --public-access-prevention
 ```
 
-| オプション                      | 意味                                                                               |
-| ------------------------------- | ---------------------------------------------------------------------------------- |
-| `--location=$REGION`            | 東京に作る                                                                         |
+| オプション | 意味 |
+|---|---|
+| `--location=$REGION` | 東京に作る |
 | `--uniform-bucket-level-access` | 権限をバケット単位でまとめて管理する（ファイルごとに公開設定ができないようにする） |
-| `--public-access-prevention`    | インターネットに公開する設定を、誤ってもできないようにする                         |
+| `--public-access-prevention` | インターネットに公開する設定を、誤ってもできないようにする |
 
 バケット名（`プロジェクトID-recognition-data`）が他の人と重なっているとエラーになります。その場合は `cloud-env.sh` の `BUCKET` の名前を変えて、`source cloud-env.sh` してからやり直します。
 
@@ -270,6 +295,12 @@ gcloud storage buckets describe $BUCKET --format="yaml(lifecycle_config)"
 
 最後のコマンドで、`age: 30` と `type: Delete` が表示されれば設定できています。
 
+> **コンソールで確かめる**
+> 「Cloud Storage」→「バケット」→ `プロジェクトID-recognition-data`
+> - 「構成」タブ：ロケーションが `asia-northeast1 (東京)`、「公開アクセスの防止」が有効、「アクセス制御」が「均一」
+> - 「ライフサイクル」タブ：「30 日経過したオブジェクトを削除」のようなルールが1つある
+> - 「権限」タブ：「公開アクセス」が「インターネットに公開されていません」になっている
+
 ### 3-3. ローカルの結果をアップロードする
 
 保存先は、次の形にそろえます。Step 6 の VM も同じ形で保存します。
@@ -291,7 +322,13 @@ gcloud storage cp out/output.mp4 out/detections.jsonl out/summary.json $BUCKET/o
 gcloud storage ls --recursive $BUCKET
 ```
 
-最後のコマンドで、4つのファイルが一覧に出れば成功です。Google Cloud Console の「Cloud Storage」→「バケット」からも、同じファイルを確かめられます。
+最後のコマンドで、4つのファイルが一覧に出れば成功です。
+
+> **コンソールで確かめる**
+> 「Cloud Storage」→「バケット」→ `プロジェクトID-recognition-data` →「オブジェクト」タブ
+> - `input/` と `output/` のフォルダがあり、`output/sample/` の中に3つのファイルがある
+> - ファイル名をクリックすると、大きさや作成日時が見られる。`output.mp4` は「ダウンロード」から手元に保存して再生もできる
+> - ファイルの「公開 URL」の欄が空になっている（非公開のため、URL を知っていても誰も開けない）
 
 > Step 3 で作った `out/analysis.json` や `out/analysis.mp4` は、ここではアップロードしません。アップロードするのは、Step 6 の VM が保存するのと同じ3つのファイルだけです。
 
@@ -304,6 +341,11 @@ gcloud firestore databases create --location=$REGION
 ```
 
 **ロケーションはあとから変更できません。** 東京（`asia-northeast1`）になっていることを確かめてから実行します。
+
+> **コンソールで確かめる**
+> 「Firestore」→「データベース」
+> - `(default)` というデータベースがあり、ロケーションが `asia-northeast1`、モードが「ネイティブ」（Firestore ネイティブ モード）になっている
+> - `(default)` を開き、「Firestore Studio」（データを見る画面）を開くと、まだ何も入っていない。6-4 で、ここにデータが入る
 
 ### 4-2. データの持ち方
 
@@ -344,13 +386,13 @@ uv add fastapi uvicorn google-cloud-firestore
 uv add --dev pytest httpx
 ```
 
-| 指定・ライブラリ             | 意味                                                                         |
-| ---------------------------- | ---------------------------------------------------------------------------- |
-| `--no-workspace`             | 付けないと、本体のプロジェクトの一部（ワークスペース）として登録されてしまう |
-| `fastapi`                    | API を作るためのライブラリ                                                   |
-| `uvicorn`                    | FastAPI のプログラムを、Web サーバーとして動かすもの                         |
-| `google-cloud-firestore`     | Firestore に読み書きするライブラリ                                           |
-| `pytest`・`httpx`（`--dev`） | 手元でテストするときだけ使う。Cloud Run には入れない                         |
+| 指定・ライブラリ | 意味 |
+|---|---|
+| `--no-workspace` | 付けないと、本体のプロジェクトの一部（ワークスペース）として登録されてしまう |
+| `fastapi` | API を作るためのライブラリ |
+| `uvicorn` | FastAPI のプログラムを、Web サーバーとして動かすもの |
+| `google-cloud-firestore` | Firestore に読み書きするライブラリ |
+| `pytest`・`httpx`（`--dev`） | 手元でテストするときだけ使う。Cloud Run には入れない |
 
 ### 5-2. main.py を書く
 
@@ -406,15 +448,15 @@ def create_summary(summary: VideoSummary) -> dict:
     return {"video_id": summary.video_id, "tracks": len(summary.person_tracks)}
 ```
 
-| 部分                                | していること                                                                              |
-| ----------------------------------- | ----------------------------------------------------------------------------------------- |
-| `FastAPI(docs_url=None, ...)`       | API を作る。説明のページ（`/docs` など）は公開しない                                      |
-| `db = firestore.Client()`           | Firestore に接続する。接続に使うアカウントは、Cloud Run に付けたサービスアカウント（5-6） |
-| `class Track`・`class VideoSummary` | 受け取るデータの形。項目の名前・型・値の範囲を決める。`summary.json` と同じ形             |
-| `extra="forbid"`                    | 決めた項目以外が入っていたら、受け付けない                                                |
-| `pattern=r"^[A-Za-z0-9_-]{1,64}$"`  | `video_id` に使える文字は英数字・`_`・`-` だけ、長さは64文字まで                          |
-| `@app.post("/summaries")`           | `/summaries` に POST されたときに動く処理                                                 |
-| `db.batch()` 〜 `batch.commit()`    | 動画1件と人物ごとの件数を、まとめて書き込む。途中で失敗したら、どれも書かれない           |
+| 部分 | していること |
+|---|---|
+| `FastAPI(docs_url=None, ...)` | API を作る。説明のページ（`/docs` など）は公開しない |
+| `db = firestore.Client()` | Firestore に接続する。接続に使うアカウントは、Cloud Run に付けたサービスアカウント（5-6） |
+| `class Track`・`class VideoSummary` | 受け取るデータの形。項目の名前・型・値の範囲を決める。`summary.json` と同じ形 |
+| `extra="forbid"` | 決めた項目以外が入っていたら、受け付けない |
+| `pattern=r"^[A-Za-z0-9_-]{1,64}$"` | `video_id` に使える文字は英数字・`_`・`-` だけ、長さは64文字まで |
+| `@app.post("/summaries")` | `/summaries` に POST されたときに動く処理 |
+| `db.batch()` 〜 `batch.commit()` | 動画1件と人物ごとの件数を、まとめて書き込む。途中で失敗したら、どれも書かれない |
 
 形が合わないデータを受け取ると、FastAPI が自動で `422`（データの形が正しくない）を返し、`create_summary()` は動きません。
 
@@ -544,13 +586,13 @@ test_main.py .....                                                       [100%]
 
 5つのテストがすべて通りました（`5 passed`）。`1 warning` は、テストに使うライブラリの書き方が将来変わるという予告で、API の動きには関係ありません。
 
-| テスト                                     | 確かめていること                                                      |
-| ------------------------------------------ | --------------------------------------------------------------------- |
-| 正しい形なら保存して201を返す              | `summary.json` と同じ形なら、動画1件と人物ごとのデータを保存する      |
-| 決めていない項目があれば受け付けない       | `is_admin` のような余計な項目があれば、`422` で拒否し、何も保存しない |
-| video_idに使えない文字があれば受け付けない | `../other` のような文字を拒否する                                     |
-| 信頼度が1を超えていれば受け付けない        | 範囲外の値を拒否する                                                  |
-| 説明のページは公開しない                   | `/docs` などが `404` になる                                           |
+| テスト | 確かめていること |
+|---|---|
+| 正しい形なら保存して201を返す | `summary.json` と同じ形なら、動画1件と人物ごとのデータを保存する |
+| 決めていない項目があれば受け付けない | `is_admin` のような余計な項目があれば、`422` で拒否し、何も保存しない |
+| video_idに使えない文字があれば受け付けない | `../other` のような文字を拒否する |
+| 信頼度が1を超えていれば受け付けない | 範囲外の値を拒否する |
+| 説明のページは公開しない | `/docs` などが `404` になる |
 
 ### 5-4. Dockerfile を書く
 
@@ -580,14 +622,14 @@ ENV PATH="/app/.venv/bin:$PATH"
 CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8080}"]
 ```
 
-| 行                                            | 意味                                                                                                   |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `FROM python:3.13-slim`                       | Python 3.13 が入った小さな Linux（Debian）から始める。`.python-version` の版と同じにする               |
+| 行 | 意味 |
+|---|---|
+| `FROM python:3.13-slim` | Python 3.13 が入った小さな Linux（Debian）から始める。`.python-version` の版と同じにする |
 | `COPY --from=ghcr.io/astral-sh/uv:0.13.7 ...` | uv を入れる。版はローカルの `uv --version` と同じにする。古いと `uv.lock` を読めずに失敗することがある |
-| `ENV ... UV_NO_CACHE=1`                       | uv の設定。Python はイメージに入っているものを使い、ダウンロードしたファイルの控えをイメージに残さない |
-| `uv sync --frozen --no-dev`                   | `uv.lock` に書かれた版どおりにライブラリを入れる。開発用（pytest など）は入れない                      |
-| `useradd` ・ `USER appuser`                   | 管理者（root）ではない利用者で動かす                                                                   |
-| `CMD [... uvicorn ...]`                       | Cloud Run が決めるポート番号（環境変数 `PORT`）で、API を待ち受ける                                    |
+| `ENV ... UV_NO_CACHE=1` | uv の設定。Python はイメージに入っているものを使い、ダウンロードしたファイルの控えをイメージに残さない |
+| `uv sync --frozen --no-dev` | `uv.lock` に書かれた版どおりにライブラリを入れる。開発用（pytest など）は入れない |
+| `useradd` ・ `USER appuser` | 管理者（root）ではない利用者で動かす |
+| `CMD [... uvicorn ...]` | Cloud Run が決めるポート番号（環境変数 `PORT`）で、API を待ち受ける |
 
 ### 5-5. アップロードしないファイルを決める
 
@@ -611,6 +653,13 @@ gcloud projects add-iam-policy-binding $PROJECT_ID \
   --condition=None
 ```
 
+> **コンソールで確かめる**
+> 「IAM と管理」→「サービス アカウント」
+> - `recognition-api@…` が一覧にある。「鍵」の欄（または、開いた先の「鍵」タブ）に何も無い（鍵ファイルを作っていない）
+>
+> 「IAM と管理」→「IAM」
+> - `recognition-api@…` の行の「ロール」が「Cloud Datastore ユーザー」だけになっている
+
 ### 5-7. デプロイする
 
 `api/` フォルダの中で実行します。
@@ -624,12 +673,12 @@ gcloud run deploy recognition-api \
   --max-instances=2
 ```
 
-| オプション                   | 意味                                                                                                    |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `--source=.`                 | 今いるフォルダ（`api/`）の中身と Dockerfile から、イメージを作ってデプロイする                          |
-| `--service-account=...`      | API が動くときに使うアカウント（5-6）                                                                   |
+| オプション | 意味 |
+|---|---|
+| `--source=.` | 今いるフォルダ（`api/`）の中身と Dockerfile から、イメージを作ってデプロイする |
+| `--service-account=...` | API が動くときに使うアカウント（5-6） |
 | `--no-allow-unauthenticated` | **認証なしの呼び出しを拒否する**。呼べるのは「起動元」（`roles/run.invoker`）の権限を持つアカウントだけ |
-| `--max-instances=2`          | 同時に動く数を2までにする（使いすぎ・費用の上限）                                                       |
+| `--max-instances=2` | 同時に動く数を2までにする（使いすぎ・費用の上限） |
 
 初めてのときは、「ソースのイメージを置くリポジトリ（`cloud-run-source-deploy`）を作りますか」と聞かれるので、`Y` を押します。イメージを作るので、数分かかります。最後に次のように表示されれば成功です。
 
@@ -637,6 +686,18 @@ gcloud run deploy recognition-api \
 Service [recognition-api] revision [recognition-api-00001-xxx] has been deployed and is serving 100 percent of traffic.
 Service URL: https://recognition-api-xxxxxxxxxx.asia-northeast1.run.app
 ```
+
+> **コンソールで確かめる**
+> 「Cloud Build」→「履歴」
+> - ビルドが1件あり、状態が「成功」になっている。クリックすると、Dockerfile の1行ずつの実行のログと、かかった時間が見られる
+>
+> 「Artifact Registry」→「リポジトリ」
+> - `cloud-run-source-deploy` ができていて、中に `recognition-api` のイメージがある
+>
+> 「Cloud Run」→「サービス」→ `recognition-api`
+> - 一覧の「認証」の列が「認証が必要」になっている
+> - 「セキュリティ」タブ：認証が「認証が必要」、サービスアカウントが `recognition-api@…`
+> - 「リビジョン」タブ：最新のリビジョンを選ぶと、使っているイメージ・最大インスタンス数（2）・環境変数などが見られる
 
 ### 5-8. 認証なしでは呼べないことを確かめる
 
@@ -651,6 +712,11 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST "$API_URL/summaries"
 
 `403` と表示されれば、認証なしの呼び出しが拒否されています。`200` や `422` が表示された場合は、認証なしで呼べる状態になっています。5-7 の `--no-allow-unauthenticated` を確かめて、デプロイし直します。
 
+> **コンソールで確かめる**
+> 「Cloud Run」→「サービス」→ `recognition-api` →「ログ」タブ
+> - いま送った `POST /summaries` が、`403` として記録されている。認証なしの呼び出しは、プログラム（`main.py`）に届く前に Cloud Run が拒否している
+> - ログの行をクリックすると、いつ・どこから呼ばれたかが見られる
+
 ## 6. ローカルから結果を送る
 
 ### 6-1. 送るためのライブラリを入れる
@@ -662,10 +728,10 @@ cd ~/dev/image-recognition-handson
 uv add google-auth requests google-cloud-storage
 ```
 
-| ライブラリ             | 役割                                   | 使う場所               |
-| ---------------------- | -------------------------------------- | ---------------------- |
-| `google-auth`          | ID トークンを取る                      | `cloud_client.py`      |
-| `requests`             | API を呼ぶ                             | `cloud_client.py`      |
+| ライブラリ | 役割 | 使う場所 |
+|---|---|---|
+| `google-auth` | ID トークンを取る | `cloud_client.py` |
+| `requests` | API を呼ぶ | `cloud_client.py` |
 | `google-cloud-storage` | Cloud Storage のファイルを読み書きする | Step 6 の `run_job.py` |
 
 ### 6-2. cloud_client.py を書く
@@ -713,11 +779,11 @@ if __name__ == "__main__":
     send_summary(os.environ["API_URL"], Path(sys.argv[1]))
 ```
 
-| 部分                 | していること                                                                                           |
-| -------------------- | ------------------------------------------------------------------------------------------------------ |
-| `get_id_token()`     | ID トークンを用意する。ローカルでは環境変数 `ID_TOKEN` の値を使い、VM では VM に付けたアカウントで取る |
-| `send_summary()`     | `summary.json` を読み、`Authorization: Bearer ID トークン` を付けて `/summaries` に POST する          |
-| `raise_for_status()` | 失敗（`403`・`422`・`500` など）なら、エラーにして止める                                               |
+| 部分 | していること |
+|---|---|
+| `get_id_token()` | ID トークンを用意する。ローカルでは環境変数 `ID_TOKEN` の値を使い、VM では VM に付けたアカウントで取る |
+| `send_summary()` | `summary.json` を読み、`Authorization: Bearer ID トークン` を付けて `/summaries` に POST する |
+| `raise_for_status()` | 失敗（`403`・`422`・`500` など）なら、エラーにして止める |
 
 ### 6-3. 送る
 
@@ -738,7 +804,14 @@ uv run python cloud_client.py out/summary.json
 
 ### 6-4. Firestore に入ったことを確かめる
 
-Google Cloud Console の「Firestore」→「データ」を開き、`videos` → `sample` → `tracks` と順に開きます。`summary.json` と同じ値が入っていることを確かめます。
+> **コンソールで確かめる**
+> 「Firestore」→「データベース」→ `(default)` →「Firestore Studio」
+> - `videos` → `sample` と順に開くと、`fps`・`frame_count`・`person_count`・`created_at` が入っている
+> - さらに `tracks` を開くと、人物ごと（ID ごと）のドキュメントが並び、`summary.json` と同じ値が入っている
+>
+> 「Cloud Run」→「サービス」→ `recognition-api` →「ログ」タブ
+> - `POST /summaries` が `201` として記録されている
+> - 受け取ったデータの中身（人物の情報）は、ログに出ていない
 
 ### 6-5. 正しくないデータが拒否されることを確かめる
 
@@ -751,24 +824,28 @@ curl -s -w "\n%{http_code}\n" -X POST "$API_URL/summaries" \
   -d '{"video_id": "sample", "fps": 10, "frame_count": 1, "person_tracks": [], "is_admin": true}'
 ```
 
-最後の行に `422` が表示され、その前に `is_admin` が許されていない（`extra_forbidden`）という内容が表示されれば、正しく拒否されています。Firestore のデータも変わりません。
+最後の行に `422` が表示され、その前に `is_admin` が許されていない（`extra_forbidden`）という内容が表示されれば、正しく拒否されています。
+
+> **コンソールで確かめる**
+> - 「Firestore Studio」で `videos/sample` を開き直しても、`frame_count` などの値が変わっていない
+> - Cloud Run の「ログ」タブに、この呼び出しが `422` として記録されている
 
 ## 7. うまくいかないとき
 
-| 症状                                                                                                  | 原因と対処                                                                                                                                                                                 |
-| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| コマンドに `$PROJECT_ID` などを使うと、`argument --project: expected one argument` などのエラーになる | `cloud-env.sh` を読み込んでいない。`cd ~/dev/image-recognition-handson` と `source cloud-env.sh` を実行する                                                                                |
-| `gcloud: command not found`                                                                           | 2-2 のインストールが終わっていない。最後の `sudo apt-get install -y google-cloud-cli` を確かめる                                                                                           |
-| ログインの URL を開いても、ブラウザでエラーになる                                                     | `--no-launch-browser` を付けて実行し、表示された URL を Windows のブラウザに貼り付ける                                                                                                     |
-| `API [xxx.googleapis.com] not enabled`                                                                | 2-5 のサービスの有効化が終わっていない。もう一度実行して、数分待つ                                                                                                                         |
-| `Billing account ... is not found` や `billing is not enabled`                                        | 2-1 の課金の紐付けができていない                                                                                                                                                           |
-| バケットの作成で `409` や `already exists`                                                            | バケット名が他の人と重なっている。`cloud-env.sh` の `BUCKET` を変える                                                                                                                      |
-| デプロイで `PERMISSION_DENIED` や、ビルドの失敗                                                       | 2-6 の Cloud Build の権限が足りない。エラーに出ているロールを確かめて付ける                                                                                                                |
-| デプロイで `uv.lock` を読めない、`failed to parse`                                                    | Dockerfile の uv の版（`uv:0.13.7`）が、ローカルの `uv --version` より古い。同じ版に書き換える                                                                                             |
-| `cloud_client.py` で `403 Forbidden`                                                                  | ID トークンが無い・期限切れ、または呼ぶ権限が無い。`export ID_TOKEN=$(gcloud auth print-identity-token)` をやり直す                                                                        |
-| `cloud_client.py` で `422 Unprocessable`                                                              | `summary.json` の形が API の決まりと合わない。`video.py` を書き換えていないか、`person_tracks` が499件を超えていないかを確かめる                                                           |
-| `cloud_client.py` で `500 Internal Server Error`                                                      | API から Firestore に書けていない。4-1 で Firestore を作ったか、5-6 で `roles/datastore.user` を付けたかを確かめる。Console の「Cloud Run」→`recognition-api`→「ログ」でエラーの内容を見る |
-| `KeyError: 'API_URL'`                                                                                 | 環境変数 `API_URL` が無い。5-8 の `export API_URL=...` を実行する                                                                                                                          |
+| 症状 | 原因と対処 |
+|---|---|
+| コマンドに `$PROJECT_ID` などを使うと、`argument --project: expected one argument` などのエラーになる | `cloud-env.sh` を読み込んでいない。`cd ~/dev/image-recognition-handson` と `source cloud-env.sh` を実行する |
+| `gcloud: command not found` | 2-2 のインストールが終わっていない。最後の `sudo apt-get install -y google-cloud-cli` を確かめる |
+| ログインの URL を開いても、ブラウザでエラーになる | `--no-launch-browser` を付けて実行し、表示された URL を Windows のブラウザに貼り付ける |
+| `API [xxx.googleapis.com] not enabled` | 2-5 のサービスの有効化が終わっていない。もう一度実行して、数分待つ |
+| `Billing account ... is not found` や `billing is not enabled` | 2-1 の課金の紐付けができていない |
+| バケットの作成で `409` や `already exists` | バケット名が他の人と重なっている。`cloud-env.sh` の `BUCKET` を変える |
+| デプロイで `PERMISSION_DENIED` や、ビルドの失敗 | 2-6 の Cloud Build の権限が足りない。エラーに出ているロールを確かめて付ける |
+| デプロイで `uv.lock` を読めない、`failed to parse` | Dockerfile の uv の版（`uv:0.13.7`）が、ローカルの `uv --version` より古い。同じ版に書き換える |
+| `cloud_client.py` で `403 Forbidden` | ID トークンが無い・期限切れ、または呼ぶ権限が無い。`export ID_TOKEN=$(gcloud auth print-identity-token)` をやり直す |
+| `cloud_client.py` で `422 Unprocessable` | `summary.json` の形が API の決まりと合わない。`video.py` を書き換えていないか、`person_tracks` が499件を超えていないかを確かめる |
+| `cloud_client.py` で `500 Internal Server Error` | API から Firestore に書けていない。4-1 で Firestore を作ったか、5-6 で `roles/datastore.user` を付けたかを確かめる。Console の「Cloud Run」→`recognition-api`→「ログ」でエラーの内容を見る |
+| `KeyError: 'API_URL'` | 環境変数 `API_URL` が無い。5-8 の `export API_URL=...` を実行する |
 
 ## 8. 完了条件
 
@@ -779,6 +856,7 @@ curl -s -w "\n%{http_code}\n" -X POST "$API_URL/summaries" \
 - [ ] ID トークンを付けずに API を呼ぶと `403` で拒否される
 - [ ] `cloud_client.py` で送ったまとめが、Firestore の `videos/sample` と、その下の `tracks` に入っている
 - [ ] 決めていない項目を付けたデータが `422` で拒否される
+- [ ] 「コンソールで確かめる」の囲みのとおり、バケット・Firestore・サービスアカウント・Cloud Run の設定とログを、画面でも確かめた
 
 ## 9. このあとの Step とのつながり
 
@@ -812,15 +890,15 @@ git commit -m "Step 4: 結果を Cloud Storage と Firestore に保存する"
 
 `git status` で、`api/.venv/` が記録の対象に入っていないことを確かめてから、`git commit` します。入っている場合は、プロジェクトの `.gitignore` に `.venv/` が書かれているかを確かめます。
 
-| Step 4 で用意したもの                                          | 使う Step | 使い方                                                                     |
-| -------------------------------------------------------------- | --------- | -------------------------------------------------------------------------- |
-| `cloud-env.sh`                                                 | Step 5〜8 | ターミナルを開くたびに `source cloud-env.sh` で読み込む                    |
-| バケットの `input/sample.mp4`                                  | Step 5・6 | Video Intelligence API と、VM の処理の入力にする                           |
-| `cloud_client.py`                                              | Step 6    | VM の中で、まとめを API に送る                                             |
-| `google-cloud-storage`                                         | Step 6    | VM の中で、動画の取得と結果の保存に使う                                    |
-| API と専用のサービスアカウント                                 | Step 6    | VM のサービスアカウントに「起動元」の権限を足して、VM から呼べるようにする |
-| Cloud Build の権限                                             | Step 6・7 | VM で動かす Docker イメージを作る                                          |
-| Dockerfile の書き方（uv の版・`--no-dev`・管理者でない利用者） | Step 6    | 認識処理のイメージも同じ考え方で作る                                       |
-| 作ったリソース                                                 | Step 8    | 後片付けで削除する                                                         |
+| Step 4 で用意したもの | 使う Step | 使い方 |
+|---|---|---|
+| `cloud-env.sh` | Step 5〜8 | ターミナルを開くたびに `source cloud-env.sh` で読み込む |
+| バケットの `input/sample.mp4` | Step 5・6 | Video Intelligence API と、VM の処理の入力にする |
+| `cloud_client.py` | Step 6 | VM の中で、まとめを API に送る |
+| `google-cloud-storage` | Step 6 | VM の中で、動画の取得と結果の保存に使う |
+| API と専用のサービスアカウント | Step 6 | VM のサービスアカウントに「起動元」の権限を足して、VM から呼べるようにする |
+| Cloud Build の権限 | Step 6・7 | VM で動かす Docker イメージを作る |
+| Dockerfile の書き方（uv の版・`--no-dev`・管理者でない利用者） | Step 6 | 認識処理のイメージも同じ考え方で作る |
+| 作ったリソース | Step 8 | 後片付けで削除する |
 
 次は Step 5「Google の認識 API と比べる」に進みます。
