@@ -34,12 +34,12 @@ flowchart LR
 
 ### かかる時間
 
-| 作業                                     | 目安                                                 |
-| ---------------------------------------- | ---------------------------------------------------- |
-| GPU の割り当ての申請（第2章）            | 申請は10分。**承認まで数時間〜数日かかることがある** |
-| GPU 版のイメージを作る（第3章）          | 30〜40分（イメージが大きいため）                     |
-| GPU 付きの VM を作って動かす（第4〜5章） | 1時間                                                |
-| 比べて表にまとめる（第6章）              | 30分                                                 |
+| 作業 | 目安 |
+|---|---|
+| GPU の割り当ての申請（第2章） | 申請は10分。**承認まで数時間〜数日かかることがある** |
+| GPU 版のイメージを作る（第3章） | 30〜40分（イメージが大きいため） |
+| GPU 付きの VM を作って動かす（第4〜5章） | 1時間 |
+| 比べて表にまとめる（第6章） | 30分 |
 
 GPU の割り当ての承認には時間がかかることがあるので、**第2章の申請は、Step 4〜5 を進めているうちに済ませておく**と待たずに済みます。
 
@@ -56,17 +56,17 @@ GPU 付きの VM は、CPU だけの VM より**1時間あたりの料金がか�
 
 ### このステップの作り方と、その理由
 
-| 作り方                                                              | 理由                                                                                               |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| GPU 版の設定は、Git の**別のブランチ**（`gpu`）で行う               | ローカルの WSL は CPU 版のまま保ちます。終わったら元のブランチに戻るだけで、CPU 版の設定に戻せます |
-| GPU 版の設定にしたあと、ローカルで `uv sync`・`uv run` をしない     | 実行すると、WSL にも GPU 版の PyTorch（数GB）が入ってしまいます。GPU は WSL では使いません         |
-| GPU は NVIDIA T4 を使う                                             | 推論（学習済みモデルで検出すること）には十分で、GPU の中では安いほうです                           |
-| VM の OS は、GPU のドライバ入りの Deep Learning VM のイメージにする | GPU のドライバを自分で入れる手間を減らすためです                                                   |
-| VM には Step 6 と同じ専用のサービスアカウントを付ける               | 新しい権限を足さずに済みます                                                                       |
+| 作り方 | 理由 |
+|---|---|
+| GPU 版の設定は、Git の**別のブランチ**（`gpu`）で行う | ローカルの WSL は CPU 版のまま保ちます。終わったら元のブランチに戻るだけで、CPU 版の設定に戻せます |
+| GPU 版の設定にしたあと、ローカルで `uv sync`・`uv run` をしない | 実行すると、WSL にも GPU 版の PyTorch（数GB）が入ってしまいます。GPU は WSL では使いません |
+| GPU は NVIDIA T4 を使う | 推論（学習済みモデルで検出すること）には十分で、GPU の中では安いほうです |
+| VM の OS は、GPU のドライバ入りの Deep Learning VM のイメージにする | GPU のドライバを自分で入れる手間を減らすためです |
+| VM には Step 6 と同じ専用のサービスアカウントを付ける | 新しい権限を足さずに済みます |
 
 ### 進め方
 
-Step 4 と同じく、操作は CLI（コマンド）で行い、結果はコンソール（ブラウザの画面）でも確かめます。手順の途中の **「コンソールで確かめる」** の囲みのとおりに、画面でも見ます。画面の上部で、ハンズオンのプロジェクトが選ばれていることを毎回確かめます（Step 4 の 0「進め方」）。GPU の割り当ての申請（2-2）だけは、コンソールで行います。
+Step 4 と同じく、操作は CLI（コマンド）で行い、コンソール（ブラウザの画面）で変化を確かめます。コマンドの前にある **「コンソールで確かめる（実行の前と後）」** の囲みの画面を先に開いて今の状態を見ておき、コマンドを実行したら画面を再読み込みして、何が変わったかを見比べます。画面の上部で、ハンズオンのプロジェクトが選ばれていることを毎回確かめます（Step 4 の 0「進め方」）。GPU の割り当ての申請（2-2）だけは、コンソールで行います。
 
 ## 1. GPU を使うと何が変わるか
 
@@ -76,22 +76,22 @@ GPU（Graphics Processing Unit）は、同じ種類の計算を大量に同時�
 
 ### 1-2. GPU を使うために必要なもの
 
-| 必要なもの                                                      | 用意する方法                                                                                                           |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| GPU 付きの VM                                                   | VM を作るときに GPU を付ける（4-2）                                                                                    |
-| NVIDIA ドライバ（GPU を動かすソフト）                           | Deep Learning VM のイメージに入っている                                                                                |
-| NVIDIA Container Toolkit（コンテナから GPU を使うためのソフト） | 入っていなければ入れる（4-5）                                                                                          |
-| GPU 版の PyTorch                                                | GPU 版のイメージ（`worker:gpu`）に入れる（第3章）。GPU 版の PyTorch には、GPU 用の計算ライブラリ（CUDA）も含まれている |
+| 必要なもの | 用意する方法 |
+|---|---|
+| GPU 付きの VM | VM を作るときに GPU を付ける（4-2） |
+| NVIDIA ドライバ（GPU を動かすソフト） | Deep Learning VM のイメージに入っている |
+| NVIDIA Container Toolkit（コンテナから GPU を使うためのソフト） | 入っていなければ入れる（4-5） |
+| GPU 版の PyTorch | GPU 版のイメージ（`worker:gpu`）に入れる（第3章）。GPU 版の PyTorch には、GPU 用の計算ライブラリ（CUDA）も含まれている |
 
 `video.py` は書き換えません。Ultralytics は、GPU が使えるときは自動で GPU を使います。
 
 ### 1-3. GPU の候補
 
-| GPU              | マシンタイプ                                         | 主な用途                                         |
-| ---------------- | ---------------------------------------------------- | ------------------------------------------------ |
-| NVIDIA T4        | N1（`n1-standard-4` など）に GPU を付ける            | 小規模な推論。安い。**このステップで使う**       |
-| NVIDIA L4        | G2（`g2-standard-4` など。GPU が最初から付いている） | 推論・動画処理。T4 より新しく速い                |
-| NVIDIA A100 など | A2 など                                              | 大きなモデルの学習・推論。このハンズオンには過剰 |
+| GPU | マシンタイプ | 主な用途 |
+|---|---|---|
+| NVIDIA T4 | N1（`n1-standard-4` など）に GPU を付ける | 小規模な推論。安い。**このステップで使う** |
+| NVIDIA L4 | G2（`g2-standard-4` など。GPU が最初から付いている） | 推論・動画処理。T4 より新しく速い |
+| NVIDIA A100 など | A2 など | 大きなモデルの学習・推論。このハンズオンには過剰 |
 
 使える GPU・ゾーン・料金・在庫は変わります。VM を作る時点で公式情報を確認します。
 
@@ -162,6 +162,15 @@ grep -A2 'name = "torch"' uv.lock | head -3
 
 ### 3-3. Cloud Build で GPU 版のイメージを作る
 
+> **コンソールで確かめる（実行の前と後）**
+> 画面1：「Artifact Registry」→「リポジトリ」→ `recognition` → `worker`
+> - **前**：タグ `cpu` のイメージだけがある。大きさを覚えておく
+> - **後**：タグ `gpu` のイメージが加わっている。大きさを比べると、`gpu` のほうが何倍も大きい（GPU 用の計算ライブラリが入っているため）
+>
+> 画面2：「Cloud Build」→「履歴」
+> - **前**：Step 4・6 のビルドがある
+> - **後**：`gpu` のビルドが加わり、「成功」になっている。開いて、`uv sync` の行にかかった時間を、Step 6 の `cpu` のビルドと比べる
+
 ```bash
 export IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/recognition/worker"
 time gcloud builds submit --tag="${IMAGE}:gpu" --timeout=3600s .
@@ -176,13 +185,6 @@ gcloud artifacts docker images list ${REGION}-docker.pkg.dev/${PROJECT_ID}/recog
 ```
 
 `worker` に `cpu` と `gpu` の2つのタグがあることを確かめます。
-
-> **コンソールで確かめる**
-> 「Artifact Registry」→「リポジトリ」→ `recognition` → `worker`
-> - タグ `cpu` と `gpu` の2つのイメージが並んでいる。大きさを比べると、`gpu` のほうが何倍も大きい（GPU 用の計算ライブラリが入っているため）
->
-> 「Cloud Build」→「履歴」
-> - `gpu` のビルドが「成功」になっている。開いて、`uv sync` の行にかかった時間を、Step 6 の `cpu` のビルドと比べる
 
 ### 3-4. 元のブランチに戻る
 
@@ -220,6 +222,17 @@ gcloud compute images list --project=deeplearning-platform-release \
 
 ### 4-3. VM を作る
 
+> **コンソールで確かめる（実行の前と後）**
+> 画面1：「Compute Engine」→「VM インスタンス」
+> - **前**：VM が1つも無い（Step 6 の `recognition-cpu` は削除済み）
+> - **後**：`recognition-gpu` が加わり、実行中になっている。**この状態の間、GPU の料金がかかっている**
+>   - 開くと、詳細の「GPU」の欄に `1 x NVIDIA T4`、マシンタイプに `n1-standard-4` と表示されている
+>   - 「API と ID の管理」のサービスアカウントが、Step 6 と同じ `recognition-worker@…` になっている
+>
+> 画面2：「IAM と管理」→「割り当てとシステム上限」で `NVIDIA_T4_GPUS`（`asia-northeast1`）を探す
+> - **前**：使用量が 0
+> - **後**：使用量が 1 になっている
+
 ```bash
 gcloud compute instances create recognition-gpu \
   --zone=${REGION}-a \
@@ -234,27 +247,18 @@ gcloud compute instances create recognition-gpu \
   --scopes=cloud-platform
 ```
 
-| オプション                                    | 意味                                                                                |
-| --------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `--zone=...-a`                                | 4-1 で T4 が使えたゾーン                                                            |
-| `--machine-type=n1-standard-4`                | CPU 4つ・メモリ 15GB（T4 を付けられる N1 のマシン）                                 |
-| `--accelerator=type=nvidia-tesla-t4,count=1`  | T4 を1つ付ける                                                                      |
-| `--maintenance-policy=TERMINATE`              | GPU 付きの VM は、Google の保守のときに別のホストへ移せないので、保守のときは止める |
-| `--image-family=...` ・ `--image-project=...` | 4-2 で選んだ Deep Learning VM のイメージ                                            |
-| `--metadata=install-nvidia-driver=True`       | 最初の起動のときに、GPU のドライバを用意する                                        |
-| `--boot-disk-size=100GB`                      | GPU 版のイメージ（数GB）を置くため、ディスクを大きめにする                          |
-| `--service-account=...`                       | Step 6 と同じ、VM 専用のアカウント                                                  |
+| オプション | 意味 |
+|---|---|
+| `--zone=...-a` | 4-1 で T4 が使えたゾーン |
+| `--machine-type=n1-standard-4` | CPU 4つ・メモリ 15GB（T4 を付けられる N1 のマシン） |
+| `--accelerator=type=nvidia-tesla-t4,count=1` | T4 を1つ付ける |
+| `--maintenance-policy=TERMINATE` | GPU 付きの VM は、Google の保守のときに別のホストへ移せないので、保守のときは止める |
+| `--image-family=...` ・ `--image-project=...` | 4-2 で選んだ Deep Learning VM のイメージ |
+| `--metadata=install-nvidia-driver=True` | 最初の起動のときに、GPU のドライバを用意する |
+| `--boot-disk-size=100GB` | GPU 版のイメージ（数GB）を置くため、ディスクを大きめにする |
+| `--service-account=...` | Step 6 と同じ、VM 専用のアカウント |
 
 `ZONE_RESOURCE_POOL_EXHAUSTED`（そのゾーンの GPU が足りない）と表示されたら、4-1 で確かめた別のゾーンに変えて作り直します。
-
-> **コンソールで確かめる**
-> 「Compute Engine」→「VM インスタンス」→ `recognition-gpu`
-> - 状態が実行中になっている。**この状態の間、GPU の料金がかかっている**
-> - 詳細の「GPU」の欄に `1 x NVIDIA T4`、マシンタイプに `n1-standard-4` と表示されている
-> - 「API と ID の管理」のサービスアカウントが、Step 6 と同じ `recognition-worker@…` になっている
->
-> 「IAM と管理」→「割り当てとシステム上限」
-> - `NVIDIA_T4_GPUS`（`asia-northeast1`）の使用量が、1 になっている
 
 ### 4-4. VM にログインして、GPU が見えるかを確かめる
 
@@ -339,6 +343,17 @@ docker run --rm --gpus all --entrypoint python <イメージの名前（…/work
 
 Step 6 と同じ動画（`vm-test.mp4`）を処理します。`<…>` の部分は、Step 6 の 7-2 でメモした値（イメージは `:gpu` のほう）に置き換えます。
 
+> **コンソールで確かめる（実行の前と後）**
+> 同じ動画なので、Step 6 の結果が**上書き**されます。何が新しくなったかを、時刻で見比べます。
+>
+> 画面1：「Firestore」→「データベース」→ `(default)` →「Firestore Studio」→ `videos` → `vm-test`
+> - **前**：`created_at` が Step 6 で動かした時刻
+> - **後**：`created_at` が、いま GPU の VM で動かした時刻に変わっている。`person_count` は同じ（同じ動画・同じモデルなので、結果はほぼ同じ）
+>
+> 画面2：「Cloud Run」→「サービス」→ `recognition-api` →「ログ」タブ
+> - **前**：Step 6 の VM からの `201` の行が最後
+> - **後**：GPU の VM からの `POST /summaries` が `201` として加わっている
+
 ```bash
 time docker run --rm --gpus all \
   -e API_URL=<API の URL> \
@@ -362,12 +377,12 @@ exit
 
 ここまでの記録を、1つの表にまとめます。
 
-| 指標                                   | ローカル PC（WSL） | VM（CPU、Step 6）    | VM（GPU、このステップ） | Video Intelligence API（Step 5） |
-| -------------------------------------- | ------------------ | -------------------- | ----------------------- | -------------------------------- |
-| 80秒のサンプル動画の処理時間（`real`） | （Step 2 の 6-3）  | （Step 6 の 7-4）    | （5-2）                 | （Step 5 の 4-1）                |
-| 処理 FPS（795フレーム ÷ 処理時間）     |                    |                      |                         | ―                                |
-| 1時間あたりの料金                      | 無料               | （公式の料金ページ） | （公式の料金ページ）    | ―                                |
-| 1分の動画を処理する料金                | 無料               |                      |                         | （公式の料金ページ）             |
+| 指標 | ローカル PC（WSL） | VM（CPU、Step 6） | VM（GPU、このステップ） | Video Intelligence API（Step 5） |
+|---|---|---|---|---|
+| 80秒のサンプル動画の処理時間（`real`） | （Step 2 の 6-3） | （Step 6 の 7-4） | （5-2） | （Step 5 の 4-1） |
+| 処理 FPS（795フレーム ÷ 処理時間） | | | | ― |
+| 1時間あたりの料金 | 無料 | （公式の料金ページ） | （公式の料金ページ） | ― |
+| 1分の動画を処理する料金 | 無料 | | | （公式の料金ページ） |
 
 「1分の動画を処理する料金」は、次のように計算します。
 
@@ -378,10 +393,10 @@ exit
 
 GPU 付きの VM は1時間あたりの料金が高くても、速く終わるぶん、1本あたりの料金は安くなる場合があります。
 
-> **コンソールで確かめる**
-> 計算した料金は見込みです。実際にかかった料金は、**翌日以降**に確かめます。
+> **コンソールで確かめる（翌日以降）**
+> 計算した料金は見込みです。実際にかかった料金は、翌日以降に確かめます。
 >
-> 「お支払い」→「レポート」
+> 画面：「お支払い」→「レポート」
 > - 期間をハンズオンを進めた日に、「グループ化」を「SKU」にすると、VM の CPU・メモリ・GPU・ディスクなどに分けて金額が見られる
 > - GPU（`Nvidia Tesla T4 GPU` など）の行の金額と使った時間を、6-1 の計算と比べる
 
@@ -397,34 +412,40 @@ GPU 付きの VM は1時間あたりの料金が高くても、速く終わる�
 
 測り終わったら、**すぐに削除**します。
 
+> **コンソールで確かめる（実行の前と後）**
+> 画面1：「Compute Engine」→「VM インスタンス」
+> - **前**：`recognition-gpu` が実行中
+> - **後**：`recognition-gpu` が一覧から無くなっている
+>
+> 画面2：「Compute Engine」→「ディスク」
+> - **前**：`recognition-gpu` の 100GB のディスクがある
+> - **後**：ディスクも無くなっている（残っていると、ディスクの料金がかかり続ける）
+>
+> 画面3：「IAM と管理」→「割り当てとシステム上限」の `NVIDIA_T4_GPUS`
+> - **前**：使用量が 1
+> - **後**：使用量が 0 に戻っている
+
 ```bash
 gcloud compute instances delete recognition-gpu --zone=${REGION}-a
 ```
 
 `Do you want to continue (Y/n)?` と聞かれたら `Y` を押します。
 
-> **コンソールで確かめる**
-> 「Compute Engine」→「VM インスタンス」
-> - `recognition-gpu` が一覧から無くなっている
->
-> 「Compute Engine」→「ディスク」
-> - `recognition-gpu` の 100GB のディスクも残っていない（残っていると、ディスクの料金がかかり続ける）
-
 ## 8. うまくいかないとき
 
-| 症状                                                                                               | 原因と対処                                                                                                            |
-| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| VM の作成で `Quota 'GPUS_ALL_REGIONS' exceeded` や `NVIDIA_T4_GPUS`                                | GPU の割り当てが 0。第2章の申請をして、承認を待つ                                                                     |
-| VM の作成で `ZONE_RESOURCE_POOL_EXHAUSTED`                                                         | そのゾーンの GPU が一時的に足りない。別のゾーンで作るか、時間をおいて試す                                             |
-| VM の作成で `image family ... was not found`                                                       | Deep Learning VM のイメージの名前が変わった。4-2 で今の名前を確かめる                                                 |
-| `nvidia-smi` が `command not found`                                                                | 最初の起動のドライバの準備が終わっていない。数分待つ。10分以上たっても同じなら、VM を作り直す                         |
-| `docker: Error response from daemon: could not select device driver "" with capabilities: [[gpu]]` | NVIDIA Container Toolkit が入っていない、または設定されていない。4-5 を行う                                           |
-| `docker: permission denied`                                                                        | 4-6 で `docker` のグループに入れたあと、ログインし直していない                                                        |
-| イメージを取れない（`unauthorized` など）                                                          | 4-6 の `gcloud auth configure-docker` をしていない                                                                    |
-| `torch.cuda.is_available()` が `False`                                                             | `--gpus all` を付けていない、または、イメージが `:cpu` のほうになっている。3-2 で `+cpu` が消えたかを確かめる         |
-| `CUDA driver version is insufficient`                                                              | VM のドライバが、イメージの中の PyTorch の CUDA より古い。より新しい Deep Learning VM のイメージで VM を作り直す      |
-| Cloud Build で時間切れ（`TIMEOUT`）                                                                | GPU 版のイメージは大きい。`--timeout` を長くする                                                                      |
-| 元のブランチに戻ったのに、`pyproject.toml` が GPU 版のまま                                         | `gpu` ブランチでコミットせずに戻った。`git switch gpu` で戻り、3-4 のコミットをしてから、もう一度 `git switch -` する |
+| 症状 | 原因と対処 |
+|---|---|
+| VM の作成で `Quota 'GPUS_ALL_REGIONS' exceeded` や `NVIDIA_T4_GPUS` | GPU の割り当てが 0。第2章の申請をして、承認を待つ |
+| VM の作成で `ZONE_RESOURCE_POOL_EXHAUSTED` | そのゾーンの GPU が一時的に足りない。別のゾーンで作るか、時間をおいて試す |
+| VM の作成で `image family ... was not found` | Deep Learning VM のイメージの名前が変わった。4-2 で今の名前を確かめる |
+| `nvidia-smi` が `command not found` | 最初の起動のドライバの準備が終わっていない。数分待つ。10分以上たっても同じなら、VM を作り直す |
+| `docker: Error response from daemon: could not select device driver "" with capabilities: [[gpu]]` | NVIDIA Container Toolkit が入っていない、または設定されていない。4-5 を行う |
+| `docker: permission denied` | 4-6 で `docker` のグループに入れたあと、ログインし直していない |
+| イメージを取れない（`unauthorized` など） | 4-6 の `gcloud auth configure-docker` をしていない |
+| `torch.cuda.is_available()` が `False` | `--gpus all` を付けていない、または、イメージが `:cpu` のほうになっている。3-2 で `+cpu` が消えたかを確かめる |
+| `CUDA driver version is insufficient` | VM のドライバが、イメージの中の PyTorch の CUDA より古い。より新しい Deep Learning VM のイメージで VM を作り直す |
+| Cloud Build で時間切れ（`TIMEOUT`） | GPU 版のイメージは大きい。`--timeout` を長くする |
+| 元のブランチに戻ったのに、`pyproject.toml` が GPU 版のまま | `gpu` ブランチでコミットせずに戻った。`git switch gpu` で戻り、3-4 のコミットをしてから、もう一度 `git switch -` する |
 
 ## 9. 完了条件
 
@@ -438,10 +459,10 @@ gcloud compute instances delete recognition-gpu --zone=${REGION}-a
 
 ## 10. このあとの Step とのつながり
 
-| Step 7 で用意したもの            | 使う Step   | 使い方                                                                            |
-| -------------------------------- | ----------- | --------------------------------------------------------------------------------- |
-| GPU 版のイメージ（`worker:gpu`） | Step 8      | Artifact Registry ごと削除する                                                    |
-| `gpu` ブランチ                   | ―           | GPU 版のイメージを作り直したいときに使う。要らなければ `git branch -D gpu` で消す |
-| 6-1 の表                         | 計画の第2章 | Cloud Run の GPU や Cloud Run Jobs など、他の動かし方を選ぶときの判断の材料にする |
+| Step 7 で用意したもの | 使う Step | 使い方 |
+|---|---|---|
+| GPU 版のイメージ（`worker:gpu`） | Step 8 | Artifact Registry ごと削除する |
+| `gpu` ブランチ | ― | GPU 版のイメージを作り直したいときに使う。要らなければ `git branch -D gpu` で消す |
+| 6-1 の表 | 計画の第2章 | Cloud Run の GPU や Cloud Run Jobs など、他の動かし方を選ぶときの判断の材料にする |
 
 次は Step 8「後片付け」に進みます。
