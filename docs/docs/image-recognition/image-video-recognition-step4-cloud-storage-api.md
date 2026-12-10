@@ -721,7 +721,27 @@ Service [recognition-api] revision [recognition-api-00001-xxx] has been deployed
 Service URL: https://recognition-api-xxxxxxxxxx.asia-northeast1.run.app
 ```
 
-### 5-8. 認証なしでは呼べないことを確かめる
+### 5-8. API の URL を保存し、認証なしでは呼べないことを確かめる
+
+API の URL（`https://recognition-api-…run.app`）は、デプロイした時点で決まり、そのあとは変わりません。このあとの 6-3・6-4 や Step 6 で何度も使うので、2-3 の `cloud-env.sh` に書き足しておきます。
+
+```bash
+cd ~/dev/image-recognition-handson
+cat >> cloud-env.sh <<'EOF'
+# Cloud Run の API の URL（5-8 で追加）
+export API_URL=$(gcloud run services describe recognition-api --region=$REGION --format='value(status.url)')
+EOF
+source cloud-env.sh
+echo $API_URL
+```
+
+`https://recognition-api-…run.app` が表示されれば、保存できています。何も表示されない場合は、5-7 のデプロイが終わっていないか、`$REGION` が空になっています（`cloud-env.sh` の中身を `cat cloud-env.sh` で確かめます）。
+
+- 書き足すのは**1回だけ**です。もう一度実行すると同じ行が2つになります（動きは変わりませんが、`cloud-env.sh` を開いて1つ消しておきます）
+- `export` で設定した値は、ターミナルを閉じると消えます。**ターミナルを閉じて作業を再開するときは、最初に `cd ~/dev/image-recognition-handson` と `source cloud-env.sh` を実行します。** これで `PROJECT_ID`・`REGION`・`BUCKET` と一緒に、`API_URL` も入ります
+- `cloud-env.sh` に入れるのは、秘密ではない値だけです。6-3 の ID トークン（`ID_TOKEN`）は1時間で期限が切れる秘密の値なので、ここには入れず、使う直前に毎回取ります
+
+続けて、ID トークンを付けずに API を呼び、拒否されることを確かめます。
 
 > **コンソールで確かめる（実行の前と後）**
 > 画面：「Cloud Run」→「サービス」→ `recognition-api` →「ログ」タブ
@@ -729,10 +749,6 @@ Service URL: https://recognition-api-xxxxxxxxxx.asia-northeast1.run.app
 > - **後**：いま送った `POST /summaries` が `403` として加わっている。認証なしの呼び出しは、プログラム（`main.py`）に届く前に Cloud Run が拒否している。行をクリックすると、いつ・どこから呼ばれたかが見られる
 
 ```bash
-cd ~/dev/image-recognition-handson
-export API_URL=$(gcloud run services describe recognition-api --region=$REGION --format='value(status.url)')
-echo $API_URL
-
 # ID トークンを付けずに呼ぶ → 403（拒否）になる
 curl -s -o /dev/null -w "%{http_code}\n" -X POST "$API_URL/summaries"
 ```
@@ -818,6 +834,8 @@ if __name__ == "__main__":
 > - **前**：5-8 の `403` の行だけ
 > - **後**：`POST /summaries` が `201` として加わっている。受け取ったデータの中身（人物の情報）は、ログに出ていない
 
+5-8 のあとにターミナルを閉じた場合は、先に `cd ~/dev/image-recognition-handson` と `source cloud-env.sh` を実行して、`API_URL` を読み込み直します（`echo $API_URL` で URL が表示されることを確かめます）。
+
 ```bash
 export ID_TOKEN=$(gcloud auth print-identity-token)
 uv run python cloud_client.py out/summary.json
@@ -830,7 +848,7 @@ uv run python cloud_client.py out/summary.json
 ```
 
 - `gcloud auth print-identity-token` は、自分のアカウントの ID トークンを取ります。プロジェクトのオーナーは、この API を呼ぶ権限を持っています
-- ID トークンの有効期限は約1時間です。時間がたって `403` になったら、`export ID_TOKEN=...` の行をもう一度実行します
+- ID トークンの有効期限は約1時間です。時間がたって `403` になったら、`export ID_TOKEN=...` の行をもう一度実行します。ターミナルを閉じたときも消えるので、取り直します
 - トークンは、画面に表示したりファイルに保存したりしないようにします（`echo $ID_TOKEN` もしない）
 
 ### 6-4. 正しくないデータが拒否されることを確かめる
@@ -870,7 +888,8 @@ curl -s -w "\n%{http_code}\n" -X POST "$API_URL/summaries" \
 | `cloud_client.py` で `403 Forbidden` | ID トークンが無い・期限切れ、または呼ぶ権限が無い。`export ID_TOKEN=$(gcloud auth print-identity-token)` をやり直す |
 | `cloud_client.py` で `422 Unprocessable` | `summary.json` の形が API の決まりと合わない。`video.py` を書き換えていないか、`person_tracks` が499件を超えていないかを確かめる |
 | `cloud_client.py` で `500 Internal Server Error` | API から Firestore に書けていない。4-1 で Firestore を作ったか、5-6 で `roles/datastore.user` を付けたかを確かめる。Console の「Cloud Run」→`recognition-api`→「ログ」でエラーの内容を見る |
-| `KeyError: 'API_URL'` | 環境変数 `API_URL` が無い。5-8 の `export API_URL=...` を実行する |
+| `KeyError: 'API_URL'` | 環境変数 `API_URL` が無い。ターミナルを閉じたあとなら `cd ~/dev/image-recognition-handson` と `source cloud-env.sh` を実行する。それでも `echo $API_URL` が空なら、5-8 の `cloud-env.sh` への書き足しをしていない |
+| `cloud_client.py` で `Neither metadata server or valid service account credentials are found` など、ID トークンを取れないエラー | 環境変数 `ID_TOKEN` が無い（ターミナルを閉じると消える）。`export ID_TOKEN=$(gcloud auth print-identity-token)` を実行してからやり直す |
 
 ## 8. 完了条件
 
@@ -889,7 +908,7 @@ Step 4 が終わった時点で、プロジェクトのフォルダには次の�
 
 ```text
 ~/dev/image-recognition-handson/
-├── cloud-env.sh        ← プロジェクト ID などの値
+├── cloud-env.sh        ← プロジェクト ID・リージョン・バケット・API の URL
 ├── lifecycle.json      ← 30日で削除する設定
 ├── cloud_client.py     ← まとめを API に送る（Step 6 でも使う）
 ├── api/                ← Cloud Run の API
@@ -917,7 +936,7 @@ git commit -m "Step 4: 結果を Cloud Storage と Firestore に保存する"
 
 | Step 4 で用意したもの | 使う Step | 使い方 |
 |---|---|---|
-| `cloud-env.sh` | Step 5〜8 | ターミナルを開くたびに `source cloud-env.sh` で読み込む |
+| `cloud-env.sh` | Step 5〜8 | ターミナルを開くたびに `source cloud-env.sh` で読み込む。`API_URL` も入る |
 | バケットの `input/sample.mp4` | Step 5・6 | Video Intelligence API と、VM の処理の入力にする |
 | `cloud_client.py` | Step 6 | VM の中で、まとめを API に送る |
 | `google-cloud-storage` | Step 6 | VM の中で、動画の取得と結果の保存に使う |
