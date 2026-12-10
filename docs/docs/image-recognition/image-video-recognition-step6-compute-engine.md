@@ -49,6 +49,14 @@ flowchart LR
 
 VM は、**動かしている時間で課金**されます。このステップで使う `e2-standard-4`（CPU 4つ・メモリ 16GB）は、動かしたままにすると1か月で数千円以上になります。**使い終わったら、すぐに削除します**（第8章）。停止しただけでは、ディスクの料金がかかり続けます。
 
+VM の料金がかかるのは、**第7章の 7-1 で VM を作ってから、第8章で削除するまで**の間だけです。第2〜6章（プログラム・Dockerfile・イメージ・サービスアカウントの準備）では、VM の料金はかかりません。そこで、次のように進めます。
+
+- **第7章と第8章は、同じ日に続けて行います。** 第6章までを先に済ませておき、時間を取れる日に、VM を作る → 動かして時間を測る → 削除する、までを一気に行います
+- 第7章の途中で作業を中断するときは、VM を削除してから終えます（第8章のコマンド）。VM は 7-1 のコマンドですぐに作り直せるので、削除して困ることはありません
+- その日の終わりに、コンソールの「Compute Engine」→「VM インスタンス」と「ディスク」に、何も残っていないことを確かめます
+
+Artifact Registry のイメージや Cloud Storage のファイルにも、置いておくぶんの料金がかかりますが、このハンズオンの量ならわずかです。これらは Step 8 でまとめて削除します。
+
 ### このステップの作り方と、その理由
 
 | 作り方 | 理由 |
@@ -84,7 +92,9 @@ Step 4 と同じく、操作は CLI（コマンド）で行い、コンソール
 
 ### 2-1. run_job.py を作る
 
-プロジェクトのフォルダに `run_job.py` を作ります。VM のコンテナの中で動き、次の4つを順に行います。
+ローカル（WSL）の `~/dev/image-recognition-handson` フォルダ（プロジェクトの一番上。`video.py` と同じ場所）に `run_job.py` を作ります（`code run_job.py` で開けます）。作るのはローカルで、3-1 の Dockerfile によってイメージに詰め込まれ、VM まで運ばれて、VM のコンテナの中で動きます。VM の中でファイルを作る必要はありません。
+
+`run_job.py` は、次の4つを順に行います。
 
 ```python
 """Cloud Storage の動画を認識し、結果を Cloud Storage と API に送る（VM のコンテナの中で実行）。"""
@@ -151,7 +161,10 @@ grep -E "google-cloud-storage|google-auth|requests" pyproject.toml
 
 ### 3-1. Dockerfile
 
-プロジェクトのフォルダの一番上に `Dockerfile` を作ります。
+ローカル（WSL）の `~/dev/image-recognition-handson` フォルダ（プロジェクトの一番上。`run_job.py` と同じ場所）に `Dockerfile` を作ります（`code Dockerfile` で開けます）。
+
+> **`api/Dockerfile` とは別のもの**
+> Step 4 で作った `api/Dockerfile` は、Cloud Run の API 用のイメージの作り方です。ここで作るのは、VM で動かす認識処理用のイメージの作り方で、**プロジェクトの一番上**に置きます。`api/` フォルダの中に作らないように注意します。2つのイメージは、中身も動く場所も別々です（3-2 で、このイメージには `api/` を入れないように設定します）。
 
 ```dockerfile
 FROM python:3.13-slim
@@ -195,7 +208,81 @@ ENTRYPOINT ["python", "run_job.py"]
 | `COPY video.py cloud_client.py run_job.py yolo11n.pt ./` | 必要なプログラムとモデルだけを入れる。Step 3・5 のプログラムは入れない |
 | `useradd` ・ `USER appuser` | 管理者ではない利用者で動かす |
 | `RUN python -c "..."` | Ultralytics の利用状況の送信を止め、枠のラベルを描くフォント（`Arial.ttf`）を先にダウンロードしておく |
-| `ENTRYPOINT ["python", "run_job.py"]` | コンテナを動かすと、`run_job.py` が動く。`docker run` の最後に書いた値（`gs://...`）が、そのまま `run_job.py` に渡る |
+| `ENTRYPOINT ["python", "run_job.py"]` | コンテナを動かすと、`run_job.py` が動く。`docker run` の最後に書いた値（`gs://...`）が、そのまま `run_job.py` に渡る（下の「`ENTRYPOINT` と `docker run` の引数」で詳しく説明） |
+
+#### `ENTRYPOINT` と `docker run` の引数
+
+`ENTRYPOINT` は、「このイメージからコンテナを起動したら実行するコマンド」です。`WORKDIR /app` により `/app` フォルダで動き、`ENV PATH=...` により `python` は `uv sync` で作った仮想環境の Python になります。
+
+7-4 で VM の中で実行するコマンドは、次の形です。
+
+```bash
+docker run --rm \
+  -e API_URL=https://recognition-api-xxxxx.asia-northeast1.run.app \
+  asia-northeast1-docker.pkg.dev/プロジェクトID/recognition/worker:cpu \
+  gs://プロジェクトID-recognition-data/input/vm-test.mp4
+```
+
+このコマンドは、**イメージ名を境に**、前と後ろで役割が分かれます。
+
+| 位置 | 書いたもの | 誰が使うか | 意味 |
+|---|---|---|---|
+| イメージ名より前 | `--rm` | Docker | 終わったらコンテナを消す |
+| イメージ名より前 | `-e API_URL=…` | Docker → コンテナの中の環境変数になる | `run_job.py` の中で `os.environ["API_URL"]` として読める |
+| イメージ名 | `…/worker:cpu` | Docker | どのイメージを起動するか |
+| **イメージ名より後ろ** | `gs://…/vm-test.mp4` | **`ENTRYPOINT` の後ろに付け足される** | `run_job.py` への引数 |
+
+その結果、コンテナの中では次のコマンドが実行されます。ローカルで `uv run python run_job.py gs://…` と打つのと同じことが、コンテナの中で起きています。
+
+```text
+python run_job.py gs://プロジェクトID-recognition-data/input/vm-test.mp4
+```
+
+Python では、コマンドに付けた引数は `sys.argv` という一覧に入ります。
+
+| `sys.argv` の位置 | 中身 |
+|---|---|
+| `sys.argv[0]` | `run_job.py`（プログラム自身の名前） |
+| `sys.argv[1]` | `gs://…/input/vm-test.mp4`（`docker run` のイメージ名より後ろに書いた値） |
+
+`run_job.py` の最初の部分は、これを確かめています。
+
+```python
+if len(sys.argv) != 2 or not sys.argv[1].startswith("gs://"):
+    raise SystemExit("使い方: run_job.py gs://バケット名/input/動画.mp4")
+bucket_name, blob_name = sys.argv[1].removeprefix("gs://").split("/", 1)
+```
+
+- 引数が1つでない、または `gs://` で始まらないときは、使い方を表示して止まります
+- `gs://バケット名/input/vm-test.mp4` を、バケット名（`プロジェクトID-recognition-data`）と、その中の場所（`input/vm-test.mp4`）に分けて、ダウンロードに使います
+
+**Docker のオプションは、必ずイメージ名より前に書きます。** 次のように `-e` をイメージ名より後ろに書くと、`-e API_URL=https://…` まで `run_job.py` への引数として渡されます。引数が3つになるので、`run_job.py` は「使い方」を表示して止まります。
+
+```bash
+# 誤り：-e がイメージ名より後ろにある
+docker run --rm …/worker:cpu -e API_URL=https://… gs://…/vm-test.mp4
+```
+
+##### 起動するコマンドを差し替える：`--entrypoint`
+
+4-3（手元で試す手順）では、`--entrypoint` で `ENTRYPOINT` そのものを差し替えます。
+
+```bash
+docker run --rm --network none … --entrypoint python \
+  recognition-worker:cpu video.py --source /data/sample.mp4 --out-dir /data/out
+```
+
+コンテナの中では、次のコマンドが実行されます。`--entrypoint python` で先頭が `python` に置き換わり、イメージ名より後ろの `video.py --source …` が引数として付きます。`run_job.py` は Cloud Storage が無いと動かないので、同じイメージの中の `video.py` だけを直接動かすために、この方法を使います。
+
+```text
+python video.py --source /data/sample.mp4 --out-dir /data/out
+```
+
+##### `[ ]` の書き方と、Step 4 の API の Dockerfile との違い
+
+`ENTRYPOINT ["python", "run_job.py"]` のように `[ ]` で書く形（exec 形式）では、シェルを通さずにプログラムを直接起動します。そのため、引数はそのまま渡ります。一方、`$PORT` のような環境変数は、この形では展開されません。
+
+Step 4 の API の Dockerfile が `CMD ["sh", "-c", "uvicorn … --port ${PORT:-8080}"]` と、わざわざ `sh -c` を挟んでいるのはこのためです。Cloud Run が渡す `PORT` の値を、シェルに展開させる必要があります。
 
 ### 3-2. イメージに入れないファイルを決める
 
