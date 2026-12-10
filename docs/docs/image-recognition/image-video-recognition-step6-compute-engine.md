@@ -469,10 +469,10 @@ gcloud compute instances create recognition-cpu \
 
 ### 7-2. API の URL をメモする
 
-VM の中では `cloud-env.sh` も gcloud も使えないので、API の URL を手元でメモしておきます。
+VM の中では `cloud-env.sh` も gcloud も使えないので、使う値を手元の WSL で表示して、メモしておきます。`API_URL` は、Step 4 の 5-8 で `cloud-env.sh` に保存したものです（表示されなければ `source cloud-env.sh` を実行します）。
 
 ```bash
-gcloud run services describe recognition-api --region=$REGION --format='value(status.url)'
+echo $API_URL
 echo "${IMAGE}:cpu"
 echo "${BUCKET}/input/vm-test.mp4"
 ```
