@@ -5,7 +5,7 @@ title: 【画像認識ハンズオン】Step 7
 
 # Step 7 詳細手順：GPU を使って性能を比べる（任意）
 
-[[image-video-recognition-google-cloud-handson]] の Step 7 を、普段 Python や Google Cloud を使わない人でも進められるように詳しく書いた手順書です。[[image-video-recognition-step6-compute-engine]]（Step 6）までが終わっていることが前提です。
+[ハンズオン計画](./image-video-recognition-google-cloud-handson.md) の Step 7 を、普段 Python や Google Cloud を使わない人でも進められるように詳しく書いた手順書です。[Step 6 詳細手順](./image-video-recognition-step6-compute-engine.md)（Step 6）までが終わっていることが前提です。
 
 このステップは**任意**です。GPU を使わない場合は、Step 8「後片付け」に進みます。
 
@@ -48,7 +48,7 @@ GPU の割り当ての承認には時間がかかることがあるので、**�
 - Step 6 が終わっていて、イメージ（`worker:cpu`）・VM 用のサービスアカウント（`recognition-worker`）・API があること
 - Step 6 で、CPU の VM での処理時間を記録していること
 - プロジェクトのフォルダが Git で記録されていて、Step 6 までの変更がコミットされていること（`git status` で確かめる）
-- ターミナルを開いたら、最初に `cd ~/dev/image-recognition-handson` と `source cloud-env.sh` を実行すること
+- ターミナルを開いたら、`cd ~/dev/image-recognition-handson` でフォルダに入るだけで、direnv が `cloud-env.sh` を読み込むこと（Step 5 の 2-1。手で `source cloud-env.sh` はしない）。Step 6 の 5-2 で書き足した `IMAGE` も入る
 
 ### 費用について
 
@@ -172,7 +172,7 @@ grep -A2 'name = "torch"' uv.lock | head -3
 > - **後**：`gpu` のビルドが加わり、「成功」になっている。開いて、`uv sync` の行にかかった時間を、Step 6 の `cpu` のビルドと比べる
 
 ```bash
-export IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/recognition/worker"
+echo $IMAGE   # Step 6 の 5-2 で cloud-env.sh に入れた名前。空なら、フォルダに入り直す
 time gcloud builds submit --tag="${IMAGE}:gpu" --timeout=3600s .
 ```
 
@@ -377,12 +377,14 @@ exit
 
 ここまでの記録を、1つの表にまとめます。
 
-| 指標 | ローカル PC（WSL） | VM（CPU、Step 6） | VM（GPU、このステップ） | Video Intelligence API（Step 5） |
+| 指標 | ローカル PC（WSL） | VM（CPU、Step 6） | VM（GPU、このステップ） | Vision API（Step 5） |
 |---|---|---|---|---|
-| 80秒のサンプル動画の処理時間（`real`） | （Step 2 の 6-3） | （Step 6 の 7-4） | （5-2） | （Step 5 の 4-1） |
-| 処理 FPS（795フレーム ÷ 処理時間） | | | | ― |
+| 80秒のサンプル動画の処理時間（`real`） | （Step 2 の 6-3） | （Step 6 の 7-4） | （5-2） | ―（参考：10枚の画像で Step 5 の 4-1） |
+| 処理 FPS（795フレーム ÷ 処理時間） | | | | ―（参考：10 ÷ Step 5 の 4-1 の秒数） |
 | 1時間あたりの料金 | 無料 | （公式の料金ページ） | （公式の料金ページ） | ― |
-| 1分の動画を処理する料金 | 無料 | | | （公式の料金ページ） |
+| 1分の動画を処理する料金 | 無料 | | | （公式の料金ページ。1分・10 FPS なら600枚分） |
+
+Vision API は画像1枚ずつの料金なので、動画を処理する料金は「フレームの枚数 × 1枚の料金」になります。10 FPS の動画を全フレーム処理すると、1分で600枚です。また、Vision API では追跡（ID）はできません。
 
 「1分の動画を処理する料金」は、次のように計算します。
 

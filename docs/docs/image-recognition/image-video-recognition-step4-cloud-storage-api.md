@@ -4,7 +4,7 @@ title: 【画像認識ハンズオン】Step 4
 ---
 # Step 4 詳細手順：Google Cloud に結果を保存する
 
-[[image-video-recognition-google-cloud-handson]] の Step 4 を、普段 Python や Google Cloud を使わない人でも進められるように詳しく書いた手順書です。[[image-video-recognition-step3-person-analysis]]（Step 3）までが終わっていることが前提です。
+[ハンズオン計画](./image-video-recognition-google-cloud-handson.md) の Step 4 を、普段 Python や Google Cloud を使わない人でも進められるように詳しく書いた手順書です。[Step 3 詳細手順](./image-video-recognition-step3-person-analysis.md)（Step 3）までが終わっていることが前提です。
 
 ## 0. この手順書について
 
@@ -173,6 +173,8 @@ echo $PROJECT_ID $REGION $BUCKET
 
 **ターミナルを開き直したときは、最初に `cd ~/dev/image-recognition-handson` と `source cloud-env.sh` を実行します。** これを忘れると、コマンドの `$PROJECT_ID` などが空になり、エラーになります。
 
+Step 5 の 2-1 で **direnv** というツールを設定すると、フォルダに入るだけで `cloud-env.sh` が自動で読み込まれるようになり、この `source` は要らなくなります。Step 4 のあいだは、手で `source` します。
+
 このファイルにはパスワードなどの秘密情報は入っていないので、Git に記録して構いません。
 
 ### 2-4. gcloud にログインする
@@ -205,7 +207,7 @@ Google Cloud のサービスは、使う前に有効にする必要がありま�
 
 > **コンソールで確かめる（実行の前と後）**
 > 画面：「API とサービス」→「有効な API とサービス」
-> - **前**：一覧に、Cloud Run Admin API・Cloud Firestore API・Artifact Registry API・Cloud Build API・Compute Engine API・Cloud Video Intelligence API が無い（Cloud Storage API などは、最初から有効になっていることがある）
+> - **前**：一覧に、Cloud Run Admin API・Cloud Firestore API・Artifact Registry API・Cloud Build API・Compute Engine API・Cloud Vision API が無い（Cloud Storage API などは、最初から有効になっていることがある）
 > - **後**：上の API が一覧に加わっている。それぞれをクリックすると、「指標」でリクエストの数やエラーの数を見られる（Step 5 で使う）
 
 ```bash
@@ -216,15 +218,17 @@ gcloud services enable \
   artifactregistry.googleapis.com \
   cloudbuild.googleapis.com \
   compute.googleapis.com \
-  videointelligence.googleapis.com
+  vision.googleapis.com
 ```
 
 | サービス | 使う Step |
 |---|---|
 | Cloud Run・Firestore・Cloud Storage | Step 4 |
 | Artifact Registry・Cloud Build | Step 4（API のデプロイ）・Step 6 |
-| Video Intelligence API | Step 5 |
+| Vision API | Step 5 |
 | Compute Engine | Step 6・7 |
+
+「有効にできた」ことと「そのプロジェクトで使える」ことは別です。API によっては、有効の一覧に入っても、プロジェクトに提供されていないことがあります（Step 5 の 0 を参照）。
 
 ### 2-6. Cloud Build の権限を設定する
 
@@ -936,8 +940,8 @@ git commit -m "Step 4: 結果を Cloud Storage と Firestore に保存する"
 
 | Step 4 で用意したもの | 使う Step | 使い方 |
 |---|---|---|
-| `cloud-env.sh` | Step 5〜8 | ターミナルを開くたびに `source cloud-env.sh` で読み込む。`API_URL` も入る |
-| バケットの `input/sample.mp4` | Step 5・6 | Video Intelligence API と、VM の処理の入力にする |
+| `cloud-env.sh` | Step 5〜8 | Step 5 で direnv を設定し、フォルダに入るだけで自動で読み込まれるようにする。`API_URL` も入る。Step 5 で課金先のプロジェクト、Step 6 でイメージと VM 用のアカウントの名前を書き足す |
+| バケットの `input/sample.mp4` | Step 6 | VM の処理の入力にする |
 | `cloud_client.py` | Step 6 | VM の中で、まとめを API に送る |
 | `google-cloud-storage` | Step 6 | VM の中で、動画の取得と結果の保存に使う |
 | API と専用のサービスアカウント | Step 6 | VM のサービスアカウントに「起動元」の権限を足して、VM から呼べるようにする |

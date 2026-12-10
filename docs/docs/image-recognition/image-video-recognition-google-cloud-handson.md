@@ -5,7 +5,7 @@ title: 【画像認識ハンズオン】計画概要
 
 # 画像・動画による人物認識と Google Cloud のハンズオン計画
 
-この文書は、ハンズオン全体の計画と、各 Step の概要をまとめたものです。コマンドやプログラムなどの具体的な手順は、各 Step の詳細手順書に書いています（第4章の各 Step からリンクしています）。
+この文書は、ハンズオン全体の計画と、各 Step の概要をまとめたものです。コマンドやプログラムなどの具体的な手順は、各 Step の詳細手順書に書いています（第4章の表と各 Step からリンクしています）。
 
 ## 1. 目的と進め方
 
@@ -17,14 +17,14 @@ title: 【画像認識ハンズオン】計画概要
 
 「人物の認識」にはいくつかの段階があります。どこまでをどの Step で扱うかを先に決めておきます。
 
-| 段階               | 内容                                                  | 扱う Step         |
-| ------------------ | ----------------------------------------------------- | ----------------- |
-| 検出               | 画像の中のどこに人がいるか                            | Step 1            |
-| 追跡               | 動画の中で同じ人に同じ ID を付け続ける                | Step 2            |
-| 数える・動きを見る | 人数、線を越えた人数、決めた範囲にいた時間            | Step 3            |
-| 姿勢               | 関節の位置（立つ・座る・手を挙げる など）             | Step 3            |
-| 精度を知る         | どんなときに見落とし・誤検出・ID の取り違えが起きるか | Step 3            |
-| 本人の特定         | 顔などから「誰か」を当てる                            | 追加課題（第6章） |
+| 段階 | 内容 | 扱う Step |
+|---|---|---|
+| 検出 | 画像の中のどこに人がいるか | Step 1 |
+| 追跡 | 動画の中で同じ人に同じ ID を付け続ける | Step 2 |
+| 数える・動きを見る | 人数、線を越えた人数、決めた範囲にいた時間 | Step 3 |
+| 姿勢 | 関節の位置（立つ・座る・手を挙げる など） | Step 3 |
+| 精度を知る | どんなときに見落とし・誤検出・ID の取り違えが起きるか | Step 3 |
+| 本人の特定 | 顔などから「誰か」を当てる | 追加課題（第6章） |
 
 ### 最終的に作るシステム
 
@@ -36,7 +36,7 @@ flowchart LR
   B --> D[人物ごとのまとめ]
   D --> API["Cloud Run API<br>認証あり"]
   API --> FS[(Firestore)]
-  GCS -. 同じ動画 .-> VI[Video Intelligence API]
+  B -. 同じフレームの画像 .-> VI[Vision API]
 ```
 
 1. 動画ファイル（公開のサンプル動画や、Windows のカメラアプリで録画したもの）から映像を取得する
@@ -44,27 +44,29 @@ flowchart LR
 3. YOLO で人物を検出し、ByteTrack で追跡する
 4. 枠を描いた動画とフレームごとの検出結果を Cloud Storage に保存する
 5. 人物ごとのまとめ（いつからいつまで映っていたか など）を、認証付きの Cloud Run API 経由で Firestore に保存する
-6. 同じ動画を Google の Video Intelligence API にもかけ、自分で動かす YOLO と比べる
+6. 同じフレームの画像を Google の Vision API にもかけ、自分で動かす YOLO と比べる
 7. 同じ認識処理を Compute Engine 上のコンテナで動かし、CPU と GPU で比べる
 
 ## 2. 使用する技術・サービス
 
-| 分野               | 技術・サービス         | 役割                                                  |
-| ------------------ | ---------------------- | ----------------------------------------------------- |
-| ローカルの実行環境 | WSL2（Ubuntu 24.04）   | Step 1〜5 の開発・実行。Step 6 の Docker と同じ Linux |
-| 開発言語           | Python 3.13            | 認識処理全体                                          |
-| パッケージ管理     | uv                     | Python 環境・依存関係の管理（ロックファイルで固定）   |
-| 画像処理           | OpenCV                 | 動画の読み込み、フレームの取り出し、動画の書き出し    |
-| AI モデル          | Ultralytics YOLO       | 人物の検出・姿勢推定                                  |
-| 追跡               | ByteTrack              | フレーム間で同じ人物を追跡                            |
-| コンテナ           | Docker                 | ローカルとクラウドの実行環境をそろえる                |
-| イメージ保管       | Artifact Registry      | Docker イメージの保管                                 |
-| イメージ作成       | Cloud Build            | クラウドで Docker イメージを作る                      |
-| API                | Cloud Run              | 認識結果のまとめを受け取って保存する（認証あり）      |
-| データ保存         | Firestore              | 動画ごと・人物ごとのまとめ                            |
-| ファイル保存       | Cloud Storage          | 元動画、枠付き動画、フレームごとの検出結果            |
-| 認識 API           | Video Intelligence API | Google が用意した人物検出。YOLO との比較用            |
-| AI 実行環境        | Compute Engine         | クラウド上で YOLO を実行（CPU → GPU）                 |
+| 分野 | 技術・サービス | 役割 |
+|---|---|---|
+| ローカルの実行環境 | WSL2（Ubuntu 24.04） | Step 1〜5 の開発・実行。Step 6 の Docker と同じ Linux |
+| 開発言語 | Python 3.13 | 認識処理全体 |
+| パッケージ管理 | uv | Python 環境・依存関係の管理（ロックファイルで固定） |
+| 画像処理 | OpenCV | 動画の読み込み、フレームの取り出し、動画の書き出し |
+| AI モデル | Ultralytics YOLO | 人物の検出・姿勢推定 |
+| 追跡 | ByteTrack | フレーム間で同じ人物を追跡 |
+| コンテナ | Docker | ローカルとクラウドの実行環境をそろえる |
+| イメージ保管 | Artifact Registry | Docker イメージの保管 |
+| イメージ作成 | Cloud Build | クラウドで Docker イメージを作る |
+| API | Cloud Run | 認識結果のまとめを受け取って保存する（認証あり） |
+| データ保存 | Firestore | 動画ごと・人物ごとのまとめ |
+| ファイル保存 | Cloud Storage | 元動画、枠付き動画、フレームごとの検出結果 |
+| 認識 API | Vision API | Google が用意した画像の物体検出（人物を含む）。YOLO との比較用 |
+| AI 実行環境 | Compute Engine | クラウド上で YOLO を実行（CPU → GPU） |
+| Google Cloud の操作 | Google Cloud CLI（gcloud） | Step 4〜8 の作成・設定・削除（第3章 3-6） |
+| 設定の切り替え | direnv | フォルダに入ると、そのプロジェクトの設定（プロジェクト ID・課金先のプロジェクト・API の URL など）を自動で読み込み、出ると元に戻す（Step 5） |
 
 ### Cloud Run と Compute Engine の役割
 
@@ -99,10 +101,12 @@ flowchart LR
 
 リージョンは東京（`asia-northeast1`）にそろえます。人物の映像を国内に置けるためです。Compute Engine の GPU も東京で使えます。ただし米国リージョンより料金がやや高く、GPU の在庫が一時的に足りないこともあります。
 
-次の2つは東京リージョンに対応していないため、使うと映像が国外で処理されます。
+次のものは東京リージョンに対応していないため、使うと映像や画像が国外で処理されることがあります。
 
-- Video Intelligence API（Step 5）
+- Vision API（Step 5）
 - Cloud Run の GPU（このハンズオンでは使わない）
+
+はじめは Step 5 で Video Intelligence API（動画の人物検出）を使う計画でしたが、ハンズオンのプロジェクトには提供されておらず（`SERVICE_NOT_VISIBLE`）、Vision API に切り替えました。
 
 国外のリージョンに渡す映像は、架空の映像や公開データセットなど、国外で処理されても問題がないものに限ります。
 
@@ -110,11 +114,11 @@ flowchart LR
 
 ローカルでの開発と実行は、Windows ではなく **WSL2 の Ubuntu** で行います。
 
-| 理由                              | 内容                                                                                                                                                                            |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Windows では PyTorch が動かない   | この PC では Windows 11 の Smart App Control がオンになっています。署名のない `torch.dll` などが読み込みを止められます。WSL の中の Linux のプログラムは、この仕組みの対象外です |
-| Docker と同じ Linux で動かせる    | Step 6 で VM に載せる Docker イメージも Linux です。ローカルと同じ環境になるので、「ローカルでは動いたのにクラウドでは動かない」というずれが減ります                            |
-| PyTorch の CPU 版を最初から使える | Linux の PyTorch は、そのまま入れると GPU 版（数GB）になります。最初から CPU 版にしておくと、ダウンロードが小さく、Docker イメージとも同じになります                            |
+| 理由 | 内容 |
+|---|---|
+| Windows では PyTorch が動かない | この PC では Windows 11 の Smart App Control がオンになっています。署名のない `torch.dll` などが読み込みを止められます。WSL の中の Linux のプログラムは、この仕組みの対象外です |
+| Docker と同じ Linux で動かせる | Step 6 で VM に載せる Docker イメージも Linux です。ローカルと同じ環境になるので、「ローカルでは動いたのにクラウドでは動かない」というずれが減ります |
+| PyTorch の CPU 版を最初から使える | Linux の PyTorch は、そのまま入れると GPU 版（数GB）になります。最初から CPU 版にしておくと、ダウンロードが小さく、Docker イメージとも同じになります |
 
 WSL を使うと、次の2点が変わります。
 
@@ -125,33 +129,47 @@ WSL での開発が会社のルールで認められていることを、事前�
 
 ### 3-5. セキュリティの方針
 
-| 方針                                                                                                                    | 扱う Step |
-| ----------------------------------------------------------------------------------------------------------------------- | --------- |
-| サービスアカウントの鍵（JSON ファイル）を作らない。ローカルは自分のログイン、クラウドはサービスに付けたアカウントを使う | Step 4〜7 |
-| API は認証ありで公開し、受け取る項目と値の範囲を決める                                                                  | Step 4    |
-| サービスアカウントには、必要な権限を、必要な場所にだけ付ける                                                            | Step 4・6 |
-| バケットは非公開にし、30日で自動削除する                                                                                | Step 4    |
-| 人物に関するデータをログに出さない                                                                                      | Step 4    |
-| コンテナは管理者ではない利用者で動かす                                                                                  | Step 4・6 |
+| 方針 | 扱う Step |
+|---|---|
+| サービスアカウントの鍵（JSON ファイル）や API キーを作らない。ローカルは自分のログイン（ADC）、クラウドはサービスに付けたアカウントを使う | Step 4〜7 |
+| API は認証ありで公開し、受け取る項目と値の範囲を決める | Step 4 |
+| ID トークンは使う直前に取り、画面やファイルに残さない。設定ファイル（`cloud-env.sh`）には秘密ではない値だけを入れる | Step 4・5 |
+| サービスアカウントには、必要な権限を、必要な場所にだけ付ける | Step 4・6 |
+| バケットは非公開にし、30日で自動削除する | Step 4 |
+| 人物に関するデータをログに出さない | Step 4 |
+| コンテナは管理者ではない利用者で動かす | Step 4・6 |
+| ローカルの Python が API を呼ぶプロジェクト（課金先）を、作業するフォルダごとに明示し、別のプロジェクトと取り違えない | Step 5 |
+
+### 3-6. Google Cloud の操作のしかた（CLI とコンソール）
+
+Step 4〜8 では、Google Cloud を **CLI（gcloud コマンド）で操作し、コンソール（ブラウザの画面）で確かめる** という使い分けで進めます。
+
+| 使うもの | 使う場面 | 理由 |
+|---|---|---|
+| CLI | 作る・設定する・削除する | 手順をそのまま再現でき、権限の付け方などの間違いに気づきやすく、実行したコマンドが作業記録として残る。あとで自動化（スクリプトや Terraform）にもつなげられる |
+| コンソール | 確かめる・見渡す・ログや料金を見る | 作ったものの全体や設定を目で見て理解できる。CLI の操作の結果が思ったとおりかを確かめられる |
+| コンソール | 課金・予算アラート・GPU の割り当ての申請 | 画面で行うほうが分かりやすい |
+
+各 Step の詳細手順書では、CLI のコマンドの**前**に「コンソールで確かめる（実行の前と後）」の囲みを置いています。コマンドを実行する前に囲みの画面を開いて今の状態を見ておき、実行したら画面を再読み込みして、何が変わったかを見比べます。実行の前の画面を先に見ておくと、そのコマンドが何を作り、何を変えたのかがはっきり分かります。業務で Google Cloud を運用するときは、CLI で設定を記録して作り直せることが、引継ぎや監査で役に立ちます。一方、CLI だけで覚えると「何ができたのか」が見えにくいので、コマンドを実行するたびに画面でも確かめて、両方に慣れておきます。
 
 ## 4. 各 Step の概要
 
 各 Step の詳細手順書の最後に「完了条件」を置いています。すべて満たしてから次へ進みます。
 
-| Step | 内容                                     | 場所                      | 詳細手順書                                              |
-| ---- | ---------------------------------------- | ------------------------- | ------------------------------------------------------- |
-| 1    | 画像から人物を検出する                   | ローカル（WSL）           | [[image-video-recognition-step1-local-image-detection]] |
-| 2    | 動画から人物を検出・追跡する             | ローカル（WSL）           | [[image-video-recognition-step2-local-video-tracking]]  |
-| 3    | 人物の認識を深める（数える・姿勢・精度） | ローカル（WSL）           | [[image-video-recognition-step3-person-analysis]]       |
-| 4    | Google Cloud に結果を保存する            | ローカル＋Google Cloud    | [[image-video-recognition-step4-cloud-storage-api]]     |
-| 5    | Google の認識 API と比べる               | ローカル＋Google Cloud    | [[image-video-recognition-step5-video-intelligence]]    |
-| 6    | AI の処理を Compute Engine 上で実行する  | Google Cloud（CPU の VM） | [[image-video-recognition-step6-compute-engine]]        |
-| 7    | GPU を使って性能を比べる（任意）         | Google Cloud（GPU の VM） | [[image-video-recognition-step7-gpu]]                   |
-| 8    | 後片付け                                 | Google Cloud＋ローカル    | [[image-video-recognition-step8-cleanup]]               |
+| Step | 内容 | 場所 | 詳細手順書 |
+|---|---|---|---|
+| 1 | 画像から人物を検出する | ローカル（WSL） | [Step 1 詳細手順](./image-video-recognition-step1-local-image-detection.md) |
+| 2 | 動画から人物を検出・追跡する | ローカル（WSL） | [Step 2 詳細手順](./image-video-recognition-step2-local-video-tracking.md) |
+| 3 | 人物の認識を深める（数える・姿勢・精度） | ローカル（WSL） | [Step 3 詳細手順](./image-video-recognition-step3-person-analysis.md) |
+| 4 | Google Cloud に結果を保存する | ローカル＋Google Cloud | [Step 4 詳細手順](./image-video-recognition-step4-cloud-storage-api.md) |
+| 5 | Google の認識 API と比べる | ローカル＋Google Cloud | [Step 5 詳細手順](./image-video-recognition-step5-vision-api.md) |
+| 6 | AI の処理を Compute Engine 上で実行する | Google Cloud（CPU の VM） | [Step 6 詳細手順](./image-video-recognition-step6-compute-engine.md) |
+| 7 | GPU を使って性能を比べる（任意） | Google Cloud（GPU の VM） | [Step 7 詳細手順](./image-video-recognition-step7-gpu.md) |
+| 8 | 後片付け | Google Cloud＋ローカル | [Step 8 詳細手順](./image-video-recognition-step8-cleanup.md) |
 
 ### Step 1：ローカル PC で画像から人物を検出する
 
-詳細手順書：[[image-video-recognition-step1-local-image-detection]]
+詳細手順書：[Step 1 詳細手順](./image-video-recognition-step1-local-image-detection.md)
 
 - **目的**：AI の物体検出の基本（何が・どれくらいの自信で・どこに）を知る
 - **やること**
@@ -163,7 +181,7 @@ WSL での開発が会社のルールで認められていることを、事前�
 
 ### Step 2：ローカル PC で動画から人物を検出・追跡する
 
-詳細手順書：[[image-video-recognition-step2-local-video-tracking]]
+詳細手順書：[Step 2 詳細手順](./image-video-recognition-step2-local-video-tracking.md)
 
 - **目的**：動画をフレームごとに処理する仕組みと、検出と追跡の違いを知る
 - **やること**
@@ -176,7 +194,7 @@ WSL での開発が会社のルールで認められていることを、事前�
 
 ### Step 3：人物の認識を深める
 
-詳細手順書：[[image-video-recognition-step3-person-analysis]]
+詳細手順書：[Step 3 詳細手順](./image-video-recognition-step3-person-analysis.md)
 
 - **目的**：人物ならではの課題を解き、AI がどんな条件で間違えるかを知る
 - **やること**
@@ -189,39 +207,45 @@ WSL での開発が会社のルールで認められていることを、事前�
 
 ### Step 4：Google Cloud に結果を保存する
 
-詳細手順書：[[image-video-recognition-step4-cloud-storage-api]]
+詳細手順書：[Step 4 詳細手順](./image-video-recognition-step4-cloud-storage-api.md)
 
 - **目的**：AI の処理はローカルのまま、結果を安全にクラウドへ保存する
 - **やること**
   - プロジェクトを作り、課金と予算アラートを設定する。WSL に gcloud を入れてログインする
+  - プロジェクト ID・リージョン・バケット名を `cloud-env.sh` にまとめ、ターミナルを開き直したら読み込む
+  - 使うサービス（API）を有効にし、Cloud Build に必要な権限を付ける
   - 非公開で30日で自動削除するバケットを作り、動画と結果のファイルを保存する
   - Firestore を作る（人物ごとのまとめだけを入れる）
   - まとめを受け取って Firestore に保存する API を作り、手元でテストしてから、認証ありで Cloud Run にデプロイする
-  - ローカルから API にまとめを送る
-- **できあがるもの**：バケット、Firestore、認証付きの API、API に送るプログラム
+  - API の URL を `cloud-env.sh` に書き足し、認証なしでは呼べないことを確かめる
+  - ローカルから ID トークンを付けて API にまとめを送る
+- **できあがるもの**：`cloud-env.sh`、バケット、Firestore、認証付きの API、API に送るプログラム
 - **完了条件**：認証なしの呼び出しが拒否され、送ったまとめが Firestore に入り、決めていない項目のデータが拒否される
 
 ### Step 5：Google の認識 API と比べる
 
-詳細手順書：[[image-video-recognition-step5-video-intelligence]]
+詳細手順書：[Step 5 詳細手順](./image-video-recognition-step5-vision-api.md)
 
 - **目的**：自分で動かす YOLO と、Google の API の向き・不向きを知る
 - **やること**
-  - 同じサンプル動画を Video Intelligence API にかける（結果は保存し、API を呼ぶのは1回だけにする）
-  - Step 3 と同じフレームで、YOLO と API の検出結果を画像と表で比べる
-  - 精度・処理時間・料金・手間・データの置き場所を表にまとめる
-- **注意**：API は東京リージョンに対応していないため、公開のサンプル動画だけを使う
-- **完了条件**：比べた表を埋め、どちらを選ぶかを自分の言葉で説明できる
+  - ローカルの Python が API を呼ぶときの「課金先のプロジェクト」を理解し、direnv でフォルダごとに切り替わるようにする
+  - Vision API がこのプロジェクトで使える一覧に入っていることを確かめてから、有効にする
+  - Step 3 で取り出した10枚のフレームを Vision API の物体検出にかける（結果は保存し、API を呼ぶのは1回だけにする）
+  - API が同じ人に返す重複した枠を1つにまとめてから数え、YOLO と画像と表で比べる
+  - 精度・処理時間・料金・手間・追跡の可否・データの置き場所を表にまとめる
+- **できあがるもの**：`.envrc`（direnv）、Vision API と比べるプログラム、比較の表
+- **注意**：Vision API は東京リージョンに対応していないため、公開のサンプル動画の画像だけを使う。はじめ予定していた Video Intelligence API は、このプロジェクトには提供されていなかった（「有効にできた」ことと「使える」ことは別）
+- **完了条件**：フォルダの出入りで設定が切り替わり、比べた表を埋めて、どちらを選ぶかと、API の結果をそのまま数えてはいけない理由を自分の言葉で説明できる
 
 ### Step 6：AI の処理を Compute Engine 上で実行する
 
-詳細手順書：[[image-video-recognition-step6-compute-engine]]
+詳細手順書：[Step 6 詳細手順](./image-video-recognition-step6-compute-engine.md)
 
 - **目的**：ローカルと同じ認識処理を、Docker にまとめてクラウドの VM で動かす
 - **やること**
   - Cloud Storage から動画を取り、認識し、結果を保存して API に送るプログラムを作る
-  - ローカルと同じライブラリの版で Docker イメージを作り、WSL の Docker で試す
-  - Cloud Build でイメージを作り、Artifact Registry に保存する
+  - ローカルと同じ Python・uv・ライブラリの版で Docker イメージを作り、WSL の Docker で試す（インターネットにつながない状態でも動くことを確かめる）
+  - イメージの名前と VM 用のサービスアカウントの名前を `cloud-env.sh` に書き足し、Cloud Build でイメージを作って Artifact Registry に保存する
   - 必要な権限だけを持つアカウントを付けた VM で、コンテナを動かし、処理時間を測る
   - 測り終わったら VM を削除する
 - **できあがるもの**：認識処理の Docker イメージ（CPU 版）
@@ -229,7 +253,7 @@ WSL での開発が会社のルールで認められていることを、事前�
 
 ### Step 7：GPU を使って性能を比べる（任意）
 
-詳細手順書：[[image-video-recognition-step7-gpu]]
+詳細手順書：[Step 7 詳細手順](./image-video-recognition-step7-gpu.md)
 
 - **目的**：GPU で速くなるかを、時間と料金の両方で確かめる
 - **やること**
@@ -242,14 +266,15 @@ WSL での開発が会社のルールで認められていることを、事前�
 
 ### Step 8：後片付け
 
-詳細手順書：[[image-video-recognition-step8-cleanup]]
+詳細手順書：[Step 8 詳細手順](./image-video-recognition-step8-cleanup.md)
 
 - **目的**：作ったものを残さず、料金がかからない状態にする
 - **やること**
+  - 削除の前に、作ったものをコンソールで一通り見て回る
   - VM を削除する
   - ハンズオン専用のプロジェクトなら、プロジェクトごと削除する（他の用途にも使っているなら、作ったものを1つずつ削除する）
   - 人が写った録画と結果を、WSL と Windows の両方から削除する
-  - ローカルのログイン情報を消す
+  - ローカルのログイン情報（gcloud と ADC）を消し、direnv の自動の読み込みを止める
   - 翌日以降に、料金が増えていないことを確かめる
 - **完了条件**：作ったものが残っておらず、料金が増えていない
 
@@ -257,24 +282,24 @@ WSL での開発が会社のルールで認められていることを、事前�
 
 ハンズオンでは分かりやすさのために、プログラムをプロジェクトの一番上のフォルダに並べています。続けて育てる場合は、役割ごとにフォルダを分けます。
 
-| フォルダ               | 入れるもの                                                                                                                |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 認識（recognition）    | AI による検出・姿勢推定                                                                                                   |
-| 追跡・集計（tracking） | 追跡と、線を越えた人数・範囲にいた時間などの集計                                                                          |
-| クラウド連携（cloud）  | Google Cloud への送信・保存                                                                                               |
-| API（api）             | Cloud Run で動く API                                                                                                      |
-| テスト（tests）        | まずは集計のテストから書く。モデルを使わず、座標の並びを与えて結果を確かめられるため（Step 3 で書いたテストが土台になる） |
+| フォルダ | 入れるもの |
+|---|---|
+| 認識（recognition） | AI による検出・姿勢推定 |
+| 追跡・集計（tracking） | 追跡と、線を越えた人数・範囲にいた時間などの集計 |
+| クラウド連携（cloud） | Google Cloud への送信・保存 |
+| API（api） | Cloud Run で動く API |
+| テスト（tests） | まずは集計のテストから書く。モデルを使わず、座標の並びを与えて結果を確かめられるため（Step 3 で書いたテストが土台になる） |
 
 ## 6. 追加課題：顔認識による人物の特定
 
 人物の検出・追跡ができたら、必要に応じて顔による本人の特定を加えます。
 
-| 技術            | 役割                               |
-| --------------- | ---------------------------------- |
-| RetinaFace など | 顔の検出                           |
-| ArcFace など    | 顔画像を特徴量（数値の並び）に変換 |
-| 類似度の計算    | 登録済みの特徴量と照合             |
-| Firestore など  | 出社記録などの保存                 |
+| 技術 | 役割 |
+|---|---|
+| RetinaFace など | 顔の検出 |
+| ArcFace など | 顔画像を特徴量（数値の並び）に変換 |
+| 類似度の計算 | 登録済みの特徴量と照合 |
+| Firestore など | 出社記録などの保存 |
 
 顔認識では、顔の検出、特徴量の抽出、登録データとの照合を組み合わせます。
 
@@ -288,13 +313,13 @@ WSL での開発が会社のルールで認められていることを、事前�
 
 ## 7. 学習計画（4週間＋任意1週）
 
-| 週            | 学習内容                                                                                       | 到達目標                                                                        |
-| ------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| 1週目         | Step 1・2：画像と動画の検出、追跡、FPS の計測                                                  | 動画の人物を追跡 ID 付きで保存でき、FPS を測れる                                |
-| 2週目         | Step 3：線を越えた人数、滞在時間、姿勢、精度の評価                                             | 人物の認識が、どんな条件で間違えるかを説明できる                                |
-| 3週目         | Step 4・5：Cloud Storage、Firestore、認証付きの Cloud Run API、Video Intelligence API との比較 | 結果を安全にクラウドへ保存でき、自前の YOLO と Google の API の違いを説明できる |
-| 4週目         | Step 6・8：Docker、Artifact Registry、Compute Engine（CPU）、後片付け                          | クラウドの VM で同じ認識処理を動かせる                                          |
-| 5週目（任意） | Step 7：GPU の割り当て申請、GPU の VM、速度と料金の比較                                        | GPU が必要になる条件を数字で説明できる                                          |
+| 週 | 学習内容 | 到達目標 |
+|---|---|---|
+| 1週目 | Step 1・2：画像と動画の検出、追跡、FPS の計測 | 動画の人物を追跡 ID 付きで保存でき、FPS を測れる |
+| 2週目 | Step 3：線を越えた人数、滞在時間、姿勢、精度の評価 | 人物の認識が、どんな条件で間違えるかを説明できる |
+| 3週目 | Step 4・5：Cloud Storage、Firestore、認証付きの Cloud Run API、課金先のプロジェクトと direnv、Vision API との比較 | 結果を安全にクラウドへ保存でき、自前の YOLO と Google の API の違いを説明できる |
+| 4週目 | Step 6・8：Docker、Artifact Registry、Compute Engine（CPU）、後片付け | クラウドの VM で同じ認識処理を動かせる |
+| 5週目（任意） | Step 7：GPU の割り当て申請、GPU の VM、速度と料金の比較 | GPU が必要になる条件を数字で説明できる |
 
 GPU の割り当ては、承認まで時間がかかることがあります。GPU を試すなら、3週目のうちに申請しておきます。
 
@@ -305,7 +330,7 @@ GPU の割り当ては、承認まで時間がかかることがあります。G
 - Step 1〜3 はローカル PC（WSL）の CPU で行う
 - Firestore にはまとめだけを入れ、フレームごとのデータは Cloud Storage に置く
 - Cloud Storage は30日で自動削除する
-- Video Intelligence API は処理した動画の長さで課金されるので、結果を保存して、API を呼ぶのは1回だけにする
+- Vision API は画像の枚数で課金されるので、結果を保存して、API を呼ぶのは1回だけにする
 - VM は測り終わったらすぐに削除する。停止してもディスクの料金は残る
 - GPU 付きの VM は、CPU で足りないと確かめてから使う
 - 終わったら Step 8 で片付け、翌日以降に料金を確かめる
@@ -332,8 +357,10 @@ GPU の割り当ては、承認まで時間がかかることがあります。G
 - [Google Cloud Firestore](https://cloud.google.com/firestore)
 - [Google Cloud Artifact Registry](https://cloud.google.com/artifact-registry)
 - [Cloud Build](https://cloud.google.com/build)
-- [Video Intelligence API](https://cloud.google.com/video-intelligence)
 - [Vision API](https://cloud.google.com/vision)
+- [Video Intelligence API](https://cloud.google.com/video-intelligence)（はじめ Step 5 で予定していたもの）
+- [課金先のプロジェクト（quota project）](https://cloud.google.com/docs/quotas/quota-project)
+- [direnv](https://direnv.net/)
 - [Ultralytics YOLO Documentation](https://docs.ultralytics.com/)
 - [Ultralytics のライセンス](https://www.ultralytics.com/license)
 - [uv で PyTorch を使う](https://docs.astral.sh/uv/guides/integration/pytorch/)

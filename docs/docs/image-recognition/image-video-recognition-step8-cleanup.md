@@ -5,7 +5,7 @@ title: 【画像認識ハンズオン】Step 8
 
 # Step 8 詳細手順：後片付け
 
-[[image-video-recognition-google-cloud-handson]] の Step 8 を、普段 Google Cloud を使わない人でも進められるように詳しく書いた手順書です。Step 4〜7 で Google Cloud に作ったものを削除し、料金がかからない状態にします。
+[ハンズオン計画](./image-video-recognition-google-cloud-handson.md) の Step 8 を、普段 Google Cloud を使わない人でも進められるように詳しく書いた手順書です。Step 4〜7 で Google Cloud に作ったものを削除し、料金がかからない状態にします。
 
 ## 0. この手順書について
 
@@ -32,7 +32,7 @@ title: 【画像認識ハンズオン】Step 8
 
 ### 前提
 
-- ターミナルを開いたら、最初に `cd ~/dev/image-recognition-handson` と `source cloud-env.sh` を実行すること
+- ターミナルを開いたら、`cd ~/dev/image-recognition-handson` でフォルダに入るだけで、direnv が `cloud-env.sh` を読み込むこと（Step 5 の 2-1。手で `source cloud-env.sh` はしない）。この章のコマンドの `$PROJECT_ID`・`$REGION`・`$BUCKET` は、ここから読み込まれる
 - **削除したものは元に戻せません。** 残しておきたい結果（Step 5・7 の比べた表など）は、先に手元に保存しておきます
 
 ### 進め方
@@ -277,6 +277,20 @@ gcloud auth revoke --all
 
 プログラム（`video.py`・`analyze.py`・`run_job.py`・`api/` など）は、Git に記録してあるので、そのまま残しておいて構いません。プロジェクトを削除した場合は、`cloud-env.sh` の `PROJECT_ID` は使えなくなります。次に使うときは、新しいプロジェクト ID に書き換えます。
 
+### 5-4. direnv の自動の読み込みを止める
+
+`cloud-env.sh` には、フォルダに入るたびに API の URL を Google Cloud に問い合わせる行（Step 4 の 5-8 で追加）があります。プロジェクトや API を削除したあとは、この問い合わせが失敗し、フォルダに入るたびにエラーが表示されます。また、5-2 でログイン情報を消した場合も同じです。
+
+Google Cloud をしばらく使わない場合は、このフォルダの自動の読み込みを止めておきます。
+
+```bash
+cd ~/dev/image-recognition-handson
+direnv deny
+```
+
+- `direnv deny` は、Step 5 の 2-1 の `direnv allow`（このフォルダの `.envrc` を動かしてよい）を取り消すものです。`.envrc` と `cloud-env.sh` は消えません
+- また使うときは、`cloud-env.sh` のプロジェクト ID を書き換えてから、`direnv allow` で許可し直します
+
 ## 6. 料金を確かめる
 
 Google Cloud の料金は、少し遅れて反映されます。**翌日以降**に、コンソールで確かめます。
@@ -306,6 +320,7 @@ Google Cloud の料金は、少し遅れて反映されます。**翌日以降**
 - [ ] A：プロジェクトを削除した（30日間の削除の予約の状態になった）
 - [ ] B：第1章の表のものを、すべて削除した
 - [ ] 自分や同僚を録画した動画と、その結果を、WSL と Windows の両方から削除した
+- [ ] （しばらく使わない場合）ローカルのログイン情報を消し、`direnv deny` で自動の読み込みを止めた
 - [ ] 翌日以降に、料金が増えていないことを確かめた
 
 ## 9. ハンズオンを終えて

@@ -4,7 +4,7 @@ title: 【画像認識ハンズオン】Step 6
 ---
 # Step 6 詳細手順：AI の処理を Compute Engine 上で実行する
 
-[[image-video-recognition-google-cloud-handson]] の Step 6 を、普段 Python や Google Cloud を使わない人でも進められるように詳しく書いた手順書です。[[image-video-recognition-step4-cloud-storage-api]]（Step 4）までが終わっていることが前提です（Step 5 は終わっていなくても進められます）。
+[ハンズオン計画](./image-video-recognition-google-cloud-handson.md) の Step 6 を、普段 Python や Google Cloud を使わない人でも進められるように詳しく書いた手順書です。[Step 4 詳細手順](./image-video-recognition-step4-cloud-storage-api.md)（Step 4）までが終わっていることが前提です（Step 5 は終わっていなくても進められます）。
 
 ## 0. この手順書について
 
@@ -43,7 +43,7 @@ flowchart LR
 
 - Step 4 が終わっていて、バケット・API（`recognition-api`）・`cloud_client.py` があること
 - プロジェクトのフォルダの一番上に、Step 1 でダウンロードした `yolo11n.pt` があること
-- ターミナルを開いたら、最初に `cd ~/dev/image-recognition-handson` と `source cloud-env.sh` を実行すること
+- Step 5 の 2-1 で direnv を設定していること。ターミナルを開いたら、`cd ~/dev/image-recognition-handson` でフォルダに入るだけで `cloud-env.sh` が読み込まれる（手で `source cloud-env.sh` はしない）
 
 ### 費用について
 
@@ -191,7 +191,7 @@ ENTRYPOINT ["python", "run_job.py"]
 | `COPY --from=ghcr.io/astral-sh/uv:0.13.7 ...` | uv を入れる。ローカルの `uv --version` と同じ版にする |
 | `apt-get install ... libgl1 libglib2.0-0` | OpenCV が使う部品。Step 1 の 1-2 で WSL に入れたものと同じ |
 | `ENV ... UV_PYTHON_DOWNLOADS=never UV_NO_CACHE=1` | uv の設定。Python はイメージに入っているものを使い、ダウンロードしたファイルの控えをイメージに残さない（残すと約1.5GB 大きくなる） |
-| `uv sync --frozen --no-dev --no-install-project` | `uv.lock` に書かれた版どおりにライブラリを入れる。CPU 版の PyTorch も、Step 1 の設定どおりに入る。開発用（pytest・Video Intelligence のライブラリ）は入れない |
+| `uv sync --frozen --no-dev --no-install-project` | `uv.lock` に書かれた版どおりにライブラリを入れる。CPU 版の PyTorch も、Step 1 の設定どおりに入る。開発用（pytest・Vision API のライブラリ）は入れない |
 | `COPY video.py cloud_client.py run_job.py yolo11n.pt ./` | 必要なプログラムとモデルだけを入れる。Step 3・5 のプログラムは入れない |
 | `useradd` ・ `USER appuser` | 管理者ではない利用者で動かす |
 | `RUN python -c "..."` | Ultralytics の利用状況の送信を止め、枠のラベルを描くフォント（`Arial.ttf`）を先にダウンロードしておく |
@@ -362,16 +362,32 @@ gcloud artifacts repositories create recognition \
 > - **前**：空
 > - **後**：`worker` ができ、開くとタグ `cpu` の付いたイメージがあり、大きさ（圧縮した大きさ。600MB 前後）と作成日時が表示されている
 
-```bash
-export IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/recognition/worker"
-echo $IMAGE
+このあと何度も使う「イメージの名前」と「VM 用のサービスアカウントの名前」を、先に `cloud-env.sh` に書き足しておきます。どちらも秘密ではない値です。
 
+```bash
+cd ~/dev/image-recognition-handson
+cat >> cloud-env.sh <<'EOF'
+# Step 6 で追加：認識処理のイメージの名前と、VM 用のサービスアカウント
+export IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/recognition/worker"
+export WORKER_SA="recognition-worker@${PROJECT_ID}.iam.gserviceaccount.com"
+EOF
+direnv reload
+echo $IMAGE
+echo $WORKER_SA
+```
+
+- `direnv reload` は、書き換えた `cloud-env.sh` を、すぐに読み込み直す指示です（何もしなくても次のコマンドのときに読み込み直されますが、確実にするために実行します）
+- 書き足すのは1回だけです。2つの `echo` で、`asia-northeast1-docker.pkg.dev/プロジェクトID/recognition/worker` と `recognition-worker@プロジェクトID.iam.gserviceaccount.com` が表示されれば成功です
+- `WORKER_SA` を `cloud-env.sh` に入れておくのは、7-1 で VM を作るときに値が空のままだと、VM に既定のサービスアカウント（権限の広いもの）が付いてしまうためです
+
+イメージを作ります。
+
+```bash
 time gcloud builds submit --tag="${IMAGE}:cpu" .
 ```
 
 - プロジェクトのフォルダ（`.gcloudignore` に書いたものを除く）が Cloud Build に送られ、クラウドで `Dockerfile` のとおりにイメージが作られて、Artifact Registry に保存されます
 - 初回は10〜20分ほどかかります。最後に `STATUS` が `SUCCESS` と表示されれば成功です
-- `IMAGE` も、ターミナルを開き直すと消えます。`cloud-env.sh` の最後に `export IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/recognition/worker"` を書き足しておくと便利です
 
 作ったイメージを確かめます。
 
@@ -405,7 +421,7 @@ VM の中のプログラムが使うアカウントを作り、必要な権限�
 
 ```bash
 gcloud iam service-accounts create recognition-worker --display-name="recognition worker VM"
-export WORKER_SA="recognition-worker@${PROJECT_ID}.iam.gserviceaccount.com"
+echo $WORKER_SA   # 5-2 で cloud-env.sh に入れた名前。空なら、フォルダに入り直す
 
 # このバケットのファイルの読み書きだけ
 gcloud storage buckets add-iam-policy-binding $BUCKET \
@@ -464,12 +480,12 @@ gcloud compute instances create recognition-cpu \
 | `--zone=asia-northeast1-b` | 東京の b ゾーンに作る |
 | `--machine-type=e2-standard-4` | CPU 4つ・メモリ 16GB |
 | `--image-family=cos-stable` ・ `--image-project=cos-cloud` | OS は Container-Optimized OS（Docker 入り） |
-| `--service-account=$WORKER_SA` | 6-1 で作った専用のアカウントを付ける |
+| `--service-account=$WORKER_SA` | 6-1 で作った専用のアカウントを付ける。`$WORKER_SA` は `cloud-env.sh` から読み込まれる（実行の前に `echo $WORKER_SA` で、空でないことを確かめる） |
 | `--scopes=cloud-platform` | 使える範囲は、アカウントに付けたロールで決める（ロールで絞っているので、ここは広くしてよい） |
 
 ### 7-2. API の URL をメモする
 
-VM の中では `cloud-env.sh` も gcloud も使えないので、使う値を手元の WSL で表示して、メモしておきます。`API_URL` は、Step 4 の 5-8 で `cloud-env.sh` に保存したものです（表示されなければ `source cloud-env.sh` を実行します）。
+VM の中では `cloud-env.sh` も gcloud も使えないので、使う値を手元の WSL で表示して、メモしておきます。`API_URL` は Step 4 の 5-8 で、`IMAGE` は 5-2 で `cloud-env.sh` に保存したものです（表示されなければ、`cd ~` のあと `cd ~/dev/image-recognition-handson` でフォルダに入り直します）。
 
 ```bash
 echo $API_URL
@@ -592,6 +608,8 @@ gcloud compute instances delete recognition-cpu --zone=${REGION}-b
 | `403`（`storage.objects.get` など） | 6-1 のバケットへのロールが無い、またはバケットの名前・動画の場所が違う |
 | `cloud_client.py` で `403 Forbidden` | 6-1 の Cloud Run 起動元のロールが無い。付けてから1〜2分待つ |
 | `KeyError: 'API_URL'` | `docker run` の `-e API_URL=...` を忘れている |
+| `echo $IMAGE` や `echo $WORKER_SA` が空、または `--tag=:cpu` のようなエラー | `cloud-env.sh` が読み込まれていないか、5-2 の書き足しをしていない。`cd ~` のあと `cd ~/dev/image-recognition-handson` でフォルダに入り直し、`direnv: loading` が出るかを確かめる。出ても空なら、`cat cloud-env.sh` で `IMAGE` と `WORKER_SA` の行があるかを確かめる |
+| VM に `recognition-worker` ではないサービスアカウント（`…-compute@developer.gserviceaccount.com`）が付いている | 7-1 を実行したときに `$WORKER_SA` が空だった。VM を削除し（第8章）、`echo $WORKER_SA` で名前が表示されることを確かめてから作り直す |
 | VM での処理がとても遅い | `e2-standard-4` は CPU だけ。速さは Step 7 で GPU と比べる |
 
 ## 11. 完了条件

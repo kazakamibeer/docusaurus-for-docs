@@ -5,7 +5,7 @@ title: 【画像認識ハンズオン】Step 5
 
 # Step 5 詳細手順：Google の認識 API と比べる
 
-[[image-video-recognition-google-cloud-handson]] の Step 5 を、普段 Python や Google Cloud を使わない人でも進められるように詳しく書いた手順書です。[[image-video-recognition-step4-cloud-storage-api]]（Step 4）までが終わっていることが前提です。
+[ハンズオン計画](./image-video-recognition-google-cloud-handson.md) の Step 5 を、普段 Python や Google Cloud を使わない人でも進められるように詳しく書いた手順書です。[Step 4 詳細手順](./image-video-recognition-step4-cloud-storage-api.md)（Step 4）までが終わっていることが前提です。
 
 ## 0. この手順書について
 
