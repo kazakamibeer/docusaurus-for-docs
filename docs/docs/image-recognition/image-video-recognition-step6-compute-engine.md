@@ -293,7 +293,7 @@ Step 4 の API の Dockerfile が `CMD ["sh", "-c", "uvicorn … --port ${PORT:-
 | `.dockerignore` | ローカルの `docker build`（第4章） |
 | `.gcloudignore` | クラウドの `gcloud builds submit`（第5章） |
 
-`.dockerignore` を次の内容で作ります。
+`.dockerignore` を次の内容で作ります。ローカル（WSL）の `~/dev/image-recognition-handson` フォルダ（プロジェクトの一番上。`run_job.py` と同じ場所）に `.dockerignore` を作ります（`code .dockerignore` で開けます）。
 
 ```text
 # 仮想環境・Git の記録・API（別のイメージ）
@@ -321,7 +321,7 @@ yolo11s.pt
 .env
 ```
 
-同じ内容で `.gcloudignore` を作ります。
+同じ内容で `.gcloudignore` を作ります。次のコマンドで作れます。
 
 ```bash
 cp .dockerignore .gcloudignore

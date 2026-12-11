@@ -47,7 +47,12 @@ GPU の割り当ての承認には時間がかかることがあるので、**�
 
 - Step 6 が終わっていて、イメージ（`worker:cpu`）・VM 用のサービスアカウント（`recognition-worker`）・API があること
 - Step 6 で、CPU の VM での処理時間を記録していること
-- プロジェクトのフォルダが Git で記録されていて、Step 6 までの変更がコミットされていること（`git status` で確かめる）
+- プロジェクトのフォルダが Git で記録されていて、Step 6 までの変更がコミットされていること（`git status` で確かめる）。コミットは、**新しいブランチを作らず、Step 1〜6 で使ってきたブランチ**（ふだん使うブランチ。`git branch --show-current` で表示される `master` や `main`）のまま行う。3-1 で、このブランチから GPU 用の `gpu` ブランチを作る
+
+> **先にコミットしておく理由と、`gpu` ブランチの扱い**
+> 先にコミットしておくと、3-1 で `gpu` ブランチを作ったときに、作業中の変更が `gpu` に一緒に持っていかれません。`gpu` とふだん使うブランチの違いが、「PyTorch を GPU 版にした `pyproject.toml` と `uv.lock`」だけになり、何を変えたブランチかがはっきりします。
+>
+> `gpu` ブランチは、GPU 版のイメージを作るためだけのものです。**ふだん使うブランチに取り込み（マージ）はしません。** 取り込むと `uv.lock` が GPU 版になり、WSL で次に `uv run` したときに、数GBの GPU 版の PyTorch が入ってしまいます。あとでプログラム（`video.py` など）を直して GPU 版のイメージも作り直したいときは、逆向きに、ふだん使うブランチの変更を `gpu` に取り込みます（`git switch gpu` のあと `git merge master`。`main` の場合は `git merge main`）。
 - ターミナルを開いたら、`cd ~/dev/image-recognition-handson` でフォルダに入るだけで、direnv が `cloud-env.sh` を読み込むこと（Step 5 の 2-1。手で `source cloud-env.sh` はしない）。Step 6 の 5-2 で書き足した `IMAGE` も入る
 
 ### 費用について
@@ -120,7 +125,41 @@ gcloud compute regions describe $REGION --flatten=quotas \
   --format="table(quotas.metric,quotas.limit,quotas.usage)" | grep -E "METRIC|NVIDIA_T4_GPUS"
 ```
 
-`LIMIT` の列が、使える数の上限です。どちらも 1 以上なら、第3章に進めます。
+`LIMIT` の列が使える数の上限、`USAGE` の列が今使っている数です。`1.0` や `0.0` の小数点は表示の形式で、「1つ」「0個」という意味です。**`GPUS_ALL_REGIONS` と `NVIDIA_T4_GPUS` の `LIMIT` がどちらも 1 以上なら、第3章に進めます。**
+
+#### 結果の例
+
+2026年12月に、新しいプロジェクトで試したときは、次のように表示されました。
+
+```text
+METRIC                                             LIMIT   USAGE
+GPUS_ALL_REGIONS                                   0.0     0.0
+```
+
+```text
+METRIC                                               LIMIT        USAGE
+NVIDIA_T4_GPUS                                       1.0          0.0
+PREEMPTIBLE_NVIDIA_T4_GPUS                           1.0          0.0
+COMMITTED_NVIDIA_T4_GPUS                             0.0          0.0
+```
+
+| METRIC（割り当ての種類） | 意味 | この例では |
+|---|---|---|
+| `GPUS_ALL_REGIONS` | プロジェクト全体で使える GPU の合計（総枠） | **0**。どのリージョンでも GPU を1つも使えない |
+| `NVIDIA_T4_GPUS` | 東京リージョンで、通常の VM に使える T4 の数 | 1。1つまでなら使える |
+| `PREEMPTIBLE_NVIDIA_T4_GPUS` | 東京リージョンで、Spot VM（安いが、Google の都合でいつ止められてもよい VM）に使える T4 の数 | 1。このハンズオンでは使わない（測っている途中で止められると、時間を比べられないため） |
+| `COMMITTED_NVIDIA_T4_GPUS` | 確約利用割引（1年・3年の利用を約束して安くする契約）に使える T4 の数 | このハンズオンでは関係ない |
+
+GPU 付きの VM を作るには、**総枠（`GPUS_ALL_REGIONS`）と、リージョンごとの枠（`NVIDIA_T4_GPUS`）の両方**が、使う数（1）以上である必要があります。
+
+```text
+GPUS_ALL_REGIONS（全体の合計）  ≥ 1   … 0 ≥ 1 ✕
+NVIDIA_T4_GPUS（東京の T4）     ≥ 1   … 1 ≥ 1 ○
+```
+
+この例では、東京の T4 の枠は 1 あるものの、総枠が 0 なので、GPU を使えません。このまま 4-3 で VM を作ると、`Quota 'GPUS_ALL_REGIONS' exceeded` のエラーになります。新しいプロジェクトでは、使いすぎや悪用を防ぐために、総枠が 0 になっていることがよくあります。
+
+この場合は、2-2 で **`GPUS_ALL_REGIONS` だけ**を申請します。0 になっている割り当てだけを申請すればよく、すでに 1 ある `NVIDIA_T4_GPUS` の申請は要りません。
 
 ### 2-2. 引き上げを申請する（ブラウザで行う）
 
