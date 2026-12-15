@@ -93,10 +93,13 @@ A・B どちらの場合も、料金の大きい VM を先に削除します（S
 
 ```bash
 gcloud compute instances delete recognition-cpu --zone=${REGION}-b
-gcloud compute instances delete recognition-gpu --zone=${REGION}-a
+gcloud compute instances delete recognition-gpu --zone=${GPU_ZONE:-${REGION}-a}
 ```
 
 `was not found` と表示されたものは、すでに削除されています。
+
+- `recognition-gpu` のゾーンは、Step 7 の 4-1 で `cloud-env.sh` に入れた `GPU_ZONE` を使います（Step 7 の 4-3 でゾーンを変えた場合も、その値になっています）。Step 7 を行っていない場合は `asia-northeast1-a` になります（`${GPU_ZONE:-…}` は「`GPU_ZONE` が空なら、後ろの値を使う」という書き方です）
+- ゾーンが分からないときは、コンソールの「VM インスタンス」の一覧の「ゾーン」の列で確かめられます
 
 ## 3. A：プロジェクトごと削除する（おすすめ）
 

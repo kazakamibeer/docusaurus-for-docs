@@ -252,10 +252,44 @@ grep -c "pytorch-cpu" pyproject.toml
 ### 4-1. T4 が使えるゾーンを確かめる
 
 ```bash
-gcloud compute accelerator-types list --filter="zone~asia-northeast1 AND name=nvidia-tesla-t4"
+gcloud compute accelerator-types list --filter="zone~asia-northeast1 AND name~^nvidia-tesla-t4$"
 ```
 
-一覧に出たゾーン（例：`asia-northeast1-a`）のどれかを使います。
+2026年12月に試したときは、次のように表示されました。
+
+```text
+NAME             ZONE               DESCRIPTION
+nvidia-tesla-t4  asia-northeast1-a  NVIDIA T4
+nvidia-tesla-t4  asia-northeast1-c  NVIDIA T4
+```
+
+一覧に出たゾーン（この例では `asia-northeast1-a` か `asia-northeast1-c`）のどれかを使います。
+
+使うゾーンは、このあとの VM を作る・ログインする・削除するコマンドで何度も使います。途中でゾーンを変えることもあるので（4-3 の「VM を作れないとき」）、`cloud-env.sh` に `GPU_ZONE` として書き足しておきます。まずは `a` ゾーンにします。
+
+```bash
+cd ~/dev/image-recognition-handson
+cat >> cloud-env.sh <<'EOF'
+# Step 7 で追加：GPU 付きの VM を作るゾーン（作れないときは、4-1 の一覧の別のゾーンに書き換える）
+export GPU_ZONE="${REGION}-a"
+EOF
+direnv reload
+echo $GPU_ZONE
+```
+
+`asia-northeast1-a` と表示されれば成功です。書き足すのは1回だけです。
+
+`--filter` の書き方は、次のとおりです。
+
+| 書き方 | 意味 |
+|---|---|
+| `zone~asia-northeast1` | ゾーンの名前に `asia-northeast1` を含む（`~` は正規表現での一致） |
+| `name~^nvidia-tesla-t4$` | 名前が `nvidia-tesla-t4` と**ぴったり同じ**（`^` は先頭、`$` は末尾） |
+
+> **`name=nvidia-tesla-t4` と書かない理由**
+> `name=nvidia-tesla-t4` と書くと、結果は同じように表示されますが、`WARNING: --filter : operator evaluation is changing for consistency across Google APIs.` という警告が出ます。これは「gcloud の `=` の判定のしかたを、他の Google の API とそろえるために変えている途中で、この条件は今と将来で判定が変わる」という予告です。結果が変わるおそれがあるので、判定の変わらない `~`（正規表現）で書いています。
+>
+> また、`name:nvidia-tesla-t4`（`:` は「含む」）と書くと、仮想ワークステーション用の `nvidia-tesla-t4-vws` まで一覧に出てしまいます。
 
 ### 4-2. Deep Learning VM のイメージを選ぶ
 
@@ -267,6 +301,19 @@ gcloud compute images list --project=deeplearning-platform-release \
 ```
 
 2026年11月の時点では、`pytorch-2-9-cu129-ubuntu-2404-nvidia-580` を使いました。名前は、PyTorch 2.9・CUDA 12.9・Ubuntu 24.04・NVIDIA ドライバ 580 系の組み合わせを表しています。イメージに入っている PyTorch は使いません（コンテナの中の PyTorch を使います）。ドライバが入っていることが大事です。
+
+#### 選ぶときの条件
+
+| 条件 | 理由 |
+|---|---|
+| **NVIDIA ドライバが 580 系以上**（名前の最後が `nvidia-580` 以上。`nvidia-590` なども可） | 3-3 で作った GPU 版のイメージには、PyPI の PyTorch（2026年11月の時点で `torch 2.15.0`）が入っていて、これは **CUDA 13 系**を使います。CUDA 13 系を動かすには、VM のドライバが 580 系以上である必要があります。`nvidia-570` や `nvidia-550` のイメージでは、5-1 で `torch.cuda.is_available()` が `False` になるか、`CUDA driver version is insufficient` のエラーになります |
+| OS が Ubuntu か Debian（名前に `ubuntu` か `debian` が入っている） | 4-5 の Docker と NVIDIA Container Toolkit の入れ方が、`apt` を使う Ubuntu・Debian 向けのためです |
+
+名前の中の `pytorch-2-9`（イメージに入っている PyTorch の版）や `cu129`（その CUDA の版）は、コンテナの中の PyTorch とは関係ないので、気にしなくて構いません。
+
+名前に `nvidia-…` が無いイメージを選んだ場合も、4-3 の `--metadata=install-nvidia-driver=True` で最初の起動のときにドライバが入ります。ただし、入るドライバの版はイメージによって決まるので、4-4 の `nvidia-smi` で `Driver Version` が 580 以上かを確かめます。
+
+上の例と違うイメージを選んだときに書き換えるのは、**4-3 の `--image-family=…` の1か所だけ**です。ほかのコマンドは、そのまま使えます。
 
 ### 4-3. VM を作る
 
@@ -282,8 +329,9 @@ gcloud compute images list --project=deeplearning-platform-release \
 > - **後**：使用量が 1 になっている
 
 ```bash
+echo $GPU_ZONE   # 4-1 で cloud-env.sh に入れたゾーン。空なら、フォルダに入り直す
 gcloud compute instances create recognition-gpu \
-  --zone=${REGION}-a \
+  --zone=$GPU_ZONE \
   --machine-type=n1-standard-4 \
   --accelerator=type=nvidia-tesla-t4,count=1 \
   --maintenance-policy=TERMINATE \
@@ -297,7 +345,7 @@ gcloud compute instances create recognition-gpu \
 
 | オプション | 意味 |
 |---|---|
-| `--zone=...-a` | 4-1 で T4 が使えたゾーン |
+| `--zone=$GPU_ZONE` | 4-1 で T4 が使えたゾーン（`cloud-env.sh` の `GPU_ZONE`） |
 | `--machine-type=n1-standard-4` | CPU 4つ・メモリ 15GB（T4 を付けられる N1 のマシン） |
 | `--accelerator=type=nvidia-tesla-t4,count=1` | T4 を1つ付ける |
 | `--maintenance-policy=TERMINATE` | GPU 付きの VM は、Google の保守のときに別のホストへ移せないので、保守のときは止める |
@@ -306,12 +354,73 @@ gcloud compute instances create recognition-gpu \
 | `--boot-disk-size=100GB` | GPU 版のイメージ（数GB）を置くため、ディスクを大きめにする |
 | `--service-account=...` | Step 6 と同じ、VM 専用のアカウント |
 
-`ZONE_RESOURCE_POOL_EXHAUSTED`（そのゾーンの GPU が足りない）と表示されたら、4-1 で確かめた別のゾーンに変えて作り直します。
+#### VM を作れないとき（`ZONE_RESOURCE_POOL_EXHAUSTED`）
+
+次のようなエラーで VM を作れないことがあります。
+
+```text
+ERROR: (gcloud.compute.instances.create) Could not fetch resource:
+---
+code: ZONE_RESOURCE_POOL_EXHAUSTED
+…
+    message: A n1-standard-4 VM instance with 1 nvidia-tesla-t4 accelerator(s) is
+      currently unavailable in the asia-northeast1-a zone. …
+…
+message: The zone 'projects/プロジェクトID/zones/asia-northeast1-a' does not
+  have enough resources available to fulfill the request.  Try a different zone, or
+  try again later.
+```
+
+これは、**そのゾーンのデータセンターで、T4 の空きが今ちょうど無い**という意味です。割り当て（第2章）や権限の問題ではなく、Google 側の在庫の問題なので、設定を直しても解決しません。GPU は人気があり、時間帯によって空きが変わります。エラーの中の `zonesAvailable: ''` は、「今すぐ使えると案内できる別のゾーンが無い」という意味です。
+
+VM は作られていないので、料金はかかっていません。次の順に試します。
+
+**① 同じリージョンの別のゾーンで作る**
+
+4-1 の一覧に出た別のゾーン（例：`asia-northeast1-c`）に、`cloud-env.sh` の `GPU_ZONE` を書き換えます。VS Code などで `cloud-env.sh` を開き、`GPU_ZONE` の行の `-a` を `-c` に変えて保存します。
+
+```bash
+direnv reload
+echo $GPU_ZONE
+```
+
+`asia-northeast1-c` と表示されたら、4-3 の `gcloud compute instances create` のコマンドを、もう一度実行します。`GPU_ZONE` を使っているので、コマンドそのものは書き換えなくて構いません。このあとのログイン（4-4・4-6）や削除（第7章）のコマンドも、同じ `GPU_ZONE` を使います。
+
+**② 時間をおいて試す**
+
+どのゾーンでも作れないときは、数十分〜数時間おいてから、もう一度試します。朝早くや夜など、使う人が少ない時間帯のほうが、空いていることがあります。短い間隔で何度も繰り返しても、空きは増えません。
+
+**③ 別の GPU（L4）にする**
+
+東京で L4 が使えるゾーンもあります。L4 は T4 より新しく、料金も少し高くなります。
+
+```bash
+gcloud compute accelerator-types list --filter="zone~asia-northeast1 AND name~^nvidia-l4$"
+```
+
+L4 を使う場合は、次の点が T4 と違います。
+
+| 違い | 内容 |
+|---|---|
+| 割り当て | `NVIDIA_L4_GPUS`（東京）の上限も 1 以上が必要。0 なら、第2章と同じ方法で申請する（`GPUS_ALL_REGIONS` は T4 と共通） |
+| VM の作り方 | L4 は G2 のマシンに最初から付いているので、`--machine-type=g2-standard-4` にし、`--accelerator=…` の行は消す |
+| 比べ方 | 第6章の表の「VM（GPU）」の列に、T4 ではなく L4 と書いておく |
+
+**④ 別のリージョンで作る**
+
+東京で作れない状態が続くときは、別のリージョン（例：大阪の `asia-northeast2`）で作る方法もあります。その場合は、そのリージョンの割り当て（`NVIDIA_T4_GPUS`）を確かめ、`GPU_ZONE` をそのリージョンのゾーンに書き換えます。VM と東京のバケットの間でデータを送るぶんの料金が少しかかります。サンプル動画は公開のものなので、国外や別のリージョンで処理しても問題ありません。
+
+> **`WARNING: You have selected a disk size of under [200GB]. This may result in poor I/O performance.` と表示されても問題ありません**
+> ディスクの種類を指定しないと、通常は標準永続ディスク（HDD を使った安いディスク）になります。このディスクは大きいほど読み書きが速くなる作りなので、200GB より小さいと、gcloud が一律でこの警告を出します。
+>
+> このステップへの影響は、1回目の `docker run` で GPU 版のイメージ（数GB）を取ってくるときに少し遅くなる程度です。YOLO の処理の速さは GPU と CPU で決まり、読み書きするのは小さな動画と結果のファイルだけなので、ほとんど影響しません。また、5-2 で記録するのは、イメージのダウンロードを含まない2回目の時間です。ディスクを 200GB 以上にすると、警告は消えますが、ディスクの料金が倍以上になるので、100GB のままにしています。
+>
+> 気になる場合は、4-3 のコマンドに `--boot-disk-type=pd-balanced` を足すと、SSD を使ったディスク（小さくても標準永続ディスクより速い。料金は少し高い）になります。Step 6 の CPU の VM で同じ警告が出ていた場合も、同じ理由で問題ありません。
 
 ### 4-4. VM にログインして、GPU が見えるかを確かめる
 
 ```bash
-gcloud compute ssh recognition-gpu --zone=${REGION}-a
+gcloud compute ssh recognition-gpu --zone=$GPU_ZONE
 ```
 
 ここからは **VM の中**で実行します。
@@ -320,7 +429,7 @@ gcloud compute ssh recognition-gpu --zone=${REGION}-a
 nvidia-smi
 ```
 
-`Tesla T4` と書かれた表が表示されれば、GPU とドライバが使えています。`command not found` や `NVIDIA-SMI has failed` の場合は、最初の起動のドライバの準備が終わっていません。数分待ってから、もう一度実行します。
+`Tesla T4` と書かれた表が表示されれば、GPU とドライバが使えています。あわせて、表の上の `Driver Version:` が **580 以上**であることを確かめます（4-2 の「選ぶときの条件」）。`command not found` や `NVIDIA-SMI has failed` の場合は、最初の起動のドライバの準備が終わっていません。数分待ってから、もう一度実行します。
 
 ### 4-5. コンテナから GPU を使えるようにする
 
@@ -365,7 +474,7 @@ exit
 `docker` のグループに入ったことを反映するため、いったんログアウトしました。手元の WSL から、もう一度ログインします。
 
 ```bash
-gcloud compute ssh recognition-gpu --zone=${REGION}-a
+gcloud compute ssh recognition-gpu --zone=$GPU_ZONE
 ```
 
 VM の中で、Artifact Registry の設定をします。Deep Learning VM のイメージには gcloud が入っているので、それを使います。
@@ -476,7 +585,7 @@ GPU 付きの VM は1時間あたりの料金が高くても、速く終わる�
 > - **後**：使用量が 0 に戻っている
 
 ```bash
-gcloud compute instances delete recognition-gpu --zone=${REGION}-a
+gcloud compute instances delete recognition-gpu --zone=$GPU_ZONE
 ```
 
 `Do you want to continue (Y/n)?` と聞かれたら `Y` を押します。
@@ -486,14 +595,14 @@ gcloud compute instances delete recognition-gpu --zone=${REGION}-a
 | 症状 | 原因と対処 |
 |---|---|
 | VM の作成で `Quota 'GPUS_ALL_REGIONS' exceeded` や `NVIDIA_T4_GPUS` | GPU の割り当てが 0。第2章の申請をして、承認を待つ |
-| VM の作成で `ZONE_RESOURCE_POOL_EXHAUSTED` | そのゾーンの GPU が一時的に足りない。別のゾーンで作るか、時間をおいて試す |
+| VM の作成で `ZONE_RESOURCE_POOL_EXHAUSTED` | そのゾーンの GPU が一時的に足りない（Google 側の在庫の問題）。`cloud-env.sh` の `GPU_ZONE` を別のゾーンに変える、時間をおく、L4 にする、別のリージョンにする、の順に試す（4-3 の「VM を作れないとき」） |
 | VM の作成で `image family ... was not found` | Deep Learning VM のイメージの名前が変わった。4-2 で今の名前を確かめる |
 | `nvidia-smi` が `command not found` | 最初の起動のドライバの準備が終わっていない。数分待つ。10分以上たっても同じなら、VM を作り直す |
 | `docker: Error response from daemon: could not select device driver "" with capabilities: [[gpu]]` | NVIDIA Container Toolkit が入っていない、または設定されていない。4-5 を行う |
 | `docker: permission denied` | 4-6 で `docker` のグループに入れたあと、ログインし直していない |
 | イメージを取れない（`unauthorized` など） | 4-6 の `gcloud auth configure-docker` をしていない |
 | `torch.cuda.is_available()` が `False` | `--gpus all` を付けていない、または、イメージが `:cpu` のほうになっている。3-2 で `+cpu` が消えたかを確かめる |
-| `CUDA driver version is insufficient` | VM のドライバが、イメージの中の PyTorch の CUDA より古い。より新しい Deep Learning VM のイメージで VM を作り直す |
+| `CUDA driver version is insufficient` | VM のドライバが、コンテナの中の PyTorch の CUDA（13 系）より古い。`nvidia-smi` の `Driver Version` を確かめ、580 未満なら、名前が `nvidia-580` 以上の Deep Learning VM のイメージで VM を作り直す（4-2 の「選ぶときの条件」） |
 | Cloud Build で時間切れ（`TIMEOUT`） | GPU 版のイメージは大きい。`--timeout` を長くする |
 | 元のブランチに戻ったのに、`pyproject.toml` が GPU 版のまま | `gpu` ブランチでコミットせずに戻った。`git switch gpu` で戻り、3-4 のコミットをしてから、もう一度 `git switch -` する |
 
