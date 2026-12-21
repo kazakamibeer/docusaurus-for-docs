@@ -294,6 +294,18 @@ direnv deny
 - `direnv deny` は、Step 5 の 2-1 の `direnv allow`（このフォルダの `.envrc` を動かしてよい）を取り消すものです。`.envrc` と `cloud-env.sh` は消えません
 - また使うときは、`cloud-env.sh` のプロジェクト ID を書き換えてから、`direnv allow` で許可し直します
 
+実行したあと、次のように表示されます。
+
+```text
+direnv: error /home/ユーザー名/dev/image-recognition-handson/.envrc is blocked. Run `direnv allow` to approve its content
+```
+
+`error` と書かれていますが、**`direnv deny` がうまくいったことを示す表示**なので、問題ありません。「このフォルダの `.envrc` は許可されていないので動かさなかった。動かしたいなら `direnv allow` で許可してください」という意味です。プロジェクトを削除したことによるエラーではありません（それは gcloud のエラーとして表示されるもので、この手順で止めたものです）。
+
+- 止めている間は、このフォルダに入ったときなどに、同じ表示が出ることがあります。出るのが正常です
+- `direnv allow` で許可し直すと、表示は出なくなります
+- 表示を完全に無くしたいときは、`.envrc` の名前を変える方法もあります（例：`mv .envrc .envrc.off`）。ただ、また使うときに戻す手間が増えるので、`direnv deny` のままで十分です
+
 ## 6. 料金を確かめる
 
 Google Cloud の料金は、少し遅れて反映されます。**翌日以降**に、コンソールで確かめます。
